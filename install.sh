@@ -29,8 +29,12 @@ ask() { # ask "Pertanyaan" default -> echo jawaban
 
 echo "== 1/5 Paket sistem =="
 if is_termux; then
+  # upgrade penuh dulu: paket setengah-upgrade bikin error "libcrypto.so... not found"
+  export DEBIAN_FRONTEND=noninteractive
+  APT_OPTS=(-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold)
   pkg update -y
-  pkg install -y python git curl termux-api termux-tools
+  pkg upgrade -y "${APT_OPTS[@]}"
+  pkg install -y "${APT_OPTS[@]}" python git curl termux-api termux-tools
   # libqrencode = perintah qrencode (opsional, untuk QR link viewer)
   pkg install -y libqrencode || true
 else

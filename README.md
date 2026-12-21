@@ -44,7 +44,7 @@ Prinsip: server di HP, tanpa root, tanpa API berbayar, tidak pernah di-expose ke
 Buka Termux, lalu:
 
 ```bash
-pkg update -y && pkg install -y git
+pkg update -y && pkg upgrade -y && pkg install -y git
 git clone https://github.com/hafidbudiman-wq/personal-ai-camera-lab.git ~/personal-ai-camera-lab
 cd ~/personal-ai-camera-lab
 bash install.sh
@@ -52,7 +52,7 @@ bash install.sh
 
 > Repo **private**? Pakai `gh` (login sekali per HP lewat kode di browser, tanpa mengetik password):
 > ```bash
-> pkg install -y gh git
+> pkg update -y && pkg upgrade -y && pkg install -y gh git
 > gh auth login            # pilih GitHub.com → HTTPS → Login with a web browser
 > gh repo clone hafidbudiman-wq/personal-ai-camera-lab ~/personal-ai-camera-lab
 > cd ~/personal-ai-camera-lab && bash install.sh
