@@ -326,6 +326,11 @@ class Handler(BaseHTTPRequestHandler):
         ip = self.client_address[0]
         auth = self.app.auth
 
+        if path == "/favicon.ico":
+            # Browsers fetch this on their own; never count it as a failed login.
+            self._send(HTTPStatus.NO_CONTENT, "")
+            return
+
         if auth.blocked(ip):
             self._send(HTTPStatus.TOO_MANY_REQUESTS, "Terlalu banyak percobaan gagal. Coba lagi nanti.\n")
             return

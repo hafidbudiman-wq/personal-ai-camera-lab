@@ -110,7 +110,8 @@ def main(argv=None):
     if events:
         print("\nEvent:")
         for e in events[-40:]:
-            print(f"  {e['time'][11:19]}  {e['kind']:<18} {e['message']}")
+            extra = f" ({e.get('path')}, {e.get('reason')})" if e["kind"] == "auth_rejected" else ""
+            print(f"  {e['time'][11:19]}  {e['kind']:<18} {e['message']}{extra}")
     return 0
 
 

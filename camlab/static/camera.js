@@ -4,7 +4,7 @@ const video = $("video"), canvas = $("canvas"), thumb = $("thumb");
 const ctx = canvas.getContext("2d"), tctx = thumb.getContext("2d", { willReadFrequently: true });
 
 const session = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2)).slice(0, 18);
-let stream = null, running = false, inflight = false, seq = 0, videoFrames = 0;
+let stream = null, running = false, inflight = false, inflightSince = 0, seq = 0, videoFrames = 0;
 let sentTimes = [], wakeLock = null, wantWake = false;
 const ticker = new Worker("/static/ticker.js");
 
@@ -80,9 +80,19 @@ function stopCamera() {
   setText("s-state", "berhenti");
 }
 
+function withTimeout(promise, ms, what) {
+  return Promise.race([promise, new Promise((_, rej) => setTimeout(() => rej(new Error(what + " timeout")), ms))]);
+}
+
 async function sendFrame() {
+  // Watchdog: a fetch/toBlob frozen while the page was hidden must not block sending forever.
+  if (inflight && Date.now() - inflightSince > 6000) {
+    inflight = false;
+    clientEvent("stuck_reset", "Pengiriman macet >6 dtk, di-reset otomatis");
+  }
   if (!running || inflight || video.readyState < 2) return;
   inflight = true;
+  inflightSince = Date.now();
   const w = video.videoWidth, h = video.videoHeight;
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   const hash = contentHash();
@@ -98,10 +108,14 @@ async function sendFrame() {
   ctx.fillStyle = "#fff";
   ctx.fillText(label, 16, h - 12);
 
-  const blob = await new Promise((r) => canvas.toBlob(r, "image/jpeg", Number($("quality").value)));
   const t0 = performance.now();
+  const ctrl = new AbortController();
+  const abortTimer = setTimeout(() => ctrl.abort(), 5000);
+  let blob = null;
   try {
+    blob = await withTimeout(new Promise((r) => canvas.toBlob(r, "image/jpeg", Number($("quality").value))), 3000, "toBlob");
     const res = await fetch("/api/frame", {
+      signal: ctrl.signal,
       method: "POST",
       headers: {
         "Content-Type": "image/jpeg", "X-Session": session, "X-Seq": String(seq), "X-Client-Ts": String(ts),
@@ -124,6 +138,7 @@ async function sendFrame() {
   } catch (err) {
     setText("s-err", "server tidak terjangkau: " + err.message, "bad");
   } finally {
+    clearTimeout(abortTimer);
     inflight = false;
   }
 }
@@ -149,7 +164,15 @@ function showVisibility() { setText("s-vis", document.visibilityState === "visib
 document.addEventListener("visibilitychange", () => {
   showVisibility();
   clientEvent("visibility", "Halaman kamera: " + document.visibilityState);
-  if (document.visibilityState === "visible" && wantWake && !wakeLock) requestWake();
+  if (document.visibilityState === "visible") {
+    inflight = false;
+    if (wantWake && !wakeLock) requestWake();
+    const track = stream && stream.getVideoTracks()[0];
+    if (running && (!track || track.readyState === "ended")) {
+      clientEvent("camera_restart", "Kamera mati saat background, dinyalakan ulang otomatis");
+      startCamera();
+    }
+  }
 });
 window.addEventListener("pagehide", () => clientEvent("pagehide", "Halaman kamera ditutup/dibekukan browser"));
 window.addEventListener("online", () => clientEvent("online", "Browser kamera: online"));
