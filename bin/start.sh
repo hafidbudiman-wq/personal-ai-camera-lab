@@ -11,7 +11,10 @@ if is_termux && command -v termux-wake-lock >/dev/null; then
 fi
 mkdir -p logs
 if [[ "${1:-}" == "--bg" ]]; then
-  nohup "$PY" -m camlab >>logs/stdout.log 2>&1 &
+  # setsid (kalau ada): server lepas dari sesi terminal, jadi tidak ikut mati saat
+  # jendela Termux / tombol Termux:Widget ditutup
+  SETSID=""; command -v setsid >/dev/null && SETSID=setsid
+  $SETSID nohup "$PY" -m camlab >>logs/stdout.log 2>&1 &
   echo $! >"$PIDFILE"
   sleep 1
   is_running && echo "Server jalan di background (PID $(cat "$PIDFILE"))." || { echo "Gagal start, cek logs/stdout.log"; exit 1; }

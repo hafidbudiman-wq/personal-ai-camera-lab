@@ -26,6 +26,15 @@ if [[ "${1:-}" == --qr* ]] && command -v qrencode >/dev/null && [[ -n "$TS_IP" ]
   echo "QR halaman $PAGE (scan dari HP lain yang Tailscale-nya Connected):"
   qrencode -t ANSIUTF8 "http://$TS_IP:$PORT/$PAGE?token=$TOKEN"
 fi
-if [[ "${1:-}" == "--open" ]] && command -v termux-open-url >/dev/null; then
-  termux-open-url "http://127.0.0.1:$PORT/camera?token=$TOKEN"
+# --open           -> buka halaman Kamera di Chrome HP ini dan langsung mulai (autostart)
+# --open-analisa   -> buka halaman Analisa gerakan di HP ini
+# --open-viewer    -> buka Viewer di HP ini
+OPEN_PAGE=""
+case "${1:-}" in
+  --open) OPEN_PAGE="camera?autostart=1&token=$TOKEN" ;;
+  --open-analisa) OPEN_PAGE="analisa?token=$TOKEN" ;;
+  --open-viewer) OPEN_PAGE="viewer?token=$TOKEN" ;;
+esac
+if [[ -n "$OPEN_PAGE" ]] && command -v termux-open-url >/dev/null; then
+  termux-open-url "http://127.0.0.1:$PORT/$OPEN_PAGE"
 fi

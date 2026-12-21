@@ -88,6 +88,27 @@ Perintah lain:
 
 Log ada di `logs/`: `camlab.log` (teks), `events.jsonl` (event penting), `metrics.csv` (tiap 10 dtk: FPS, umur frame, baterai, suhu, RAM, CPU).
 
+## C1. Tombol di home screen (tanpa ketik perintah)
+
+`install.sh` / `update.sh` otomatis memasang tombol untuk app **Termux:Widget**:
+
+| Tombol | Fungsi |
+|---|---|
+| CamLab Kamera | nyalakan server + buka halaman Kamera di Chrome, kamera langsung mulai |
+| CamLab Analisa | buka halaman Analisa gerakan di HP ini |
+| CamLab QR Analisa | tampilkan QR Analisa untuk di-scan HP analis |
+| CamLab Stop | matikan server |
+| CamLab Update | tarik versi terbaru dari GitHub |
+| CamLab Laporan | ringkasan log 1 jam terakhir |
+
+Sekali pasang:
+1. Install **Termux:Widget** dari sumber yang sama dengan Termux (GitHub releases `termux/termux-widget`, file `...github-debug.apk`; versi Play Store jangan).
+2. Android Settings → Apps → Termux → izinkan **Appear on top / Draw over other apps** (supaya tombol bisa membuka Chrome).
+3. Tahan layar home → **Widgets** → **Termux:Widget** → taruh di home screen. Tombol CamLab muncul di situ.
+   Kalau tombol belum ada: `bash bin/install-shortcuts.sh`, lalu refresh widget.
+
+HP analis tidak perlu Termux: buka link Analisa sekali (QR), lalu di Chrome menu ⋮ → **Add to Home screen**.
+
 ## C2. Analisa gerakan (bodyweight training)
 
 Satu HP jadi **kamera**, HP lain jadi **analis** yang melihat gerakan, menghitung repetisi, dan mengoreksi form.

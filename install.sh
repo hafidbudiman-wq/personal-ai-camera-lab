@@ -84,6 +84,9 @@ fi
 # Model AI pose untuk halaman Analisa (~20 MB, sekali saja). Gagal = fitur lain tetap jalan.
 bash bin/fetch-models.sh || echo "PERINGATAN: model pose gagal diunduh. Coba lagi nanti: bash bin/fetch-models.sh"
 
+# Tombol home screen (app Termux:Widget): tanpa ketik perintah
+if is_termux; then bash bin/install-shortcuts.sh || echo "PERINGATAN: tombol Termux:Widget gagal dipasang."; fi
+
 echo "== 4/5 Auto-start saat boot (opsional) =="
 if [[ $BOOT -eq 1 ]] && is_termux; then
   mkdir -p ~/.termux/boot
