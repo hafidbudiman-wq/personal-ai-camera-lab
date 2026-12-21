@@ -32,7 +32,8 @@ if is_termux; then
   # upgrade penuh dulu: paket setengah-upgrade bikin error "libcrypto.so... not found"
   export DEBIAN_FRONTEND=noninteractive
   APT_OPTS=(-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold)
-  pkg update -y
+  # mirror yang lagi sinkron bisa bikin "pkg update" gagal sebagian: jangan langsung berhenti
+  pkg update -y || echo "PERINGATAN: sebagian index gagal diunduh (mirror sedang sinkron?) — lanjut."
   pkg upgrade -y "${APT_OPTS[@]}"
   # --no-install-recommends: tanpa ini python ikut menarik clang/llvm/X11 (~660 MB)
   pkg install -y --no-install-recommends "${APT_OPTS[@]}" python git curl termux-api termux-tools
