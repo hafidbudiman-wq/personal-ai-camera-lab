@@ -34,9 +34,10 @@ if is_termux; then
   APT_OPTS=(-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold)
   pkg update -y
   pkg upgrade -y "${APT_OPTS[@]}"
-  pkg install -y "${APT_OPTS[@]}" python git curl termux-api termux-tools
+  # --no-install-recommends: tanpa ini python ikut menarik clang/llvm/X11 (~660 MB)
+  pkg install -y --no-install-recommends "${APT_OPTS[@]}" python git curl termux-api termux-tools
   # libqrencode = perintah qrencode (opsional, untuk QR link viewer)
-  pkg install -y libqrencode || true
+  pkg install -y --no-install-recommends libqrencode || true
 else
   echo "Bukan Termux — lewati pkg install (mode uji di PC/Linux)."
 fi
