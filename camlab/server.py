@@ -345,7 +345,7 @@ class Handler(BaseHTTPRequestHandler):
             # Swap the URL token for an HttpOnly cookie, then drop the token from the URL.
             rest = {k: v for k, v in query.items() if k != "token"}
             target = path + ("?" + urllib.parse.urlencode(rest, doseq=True) if rest else "")
-            cookie = (f"{COOKIE_NAME}={auth.cookie_value}; Path=/; HttpOnly; SameSite=Strict; "
+            cookie = (f"{COOKIE_NAME}={auth.cookie_value}; Path=/; HttpOnly; SameSite=Lax; "
                       f"Max-Age={60 * 60 * 24 * 30}")
             self._send(HTTPStatus.SEE_OTHER, "", headers={"Location": target, "Set-Cookie": cookie})
             return
