@@ -7,3 +7,5 @@ logs/
 __pycache__/
 *.pyc
 .venv/
+# Model AI (diunduh oleh bin/fetch-models.sh, tidak di-commit)
+camlab/static/vendor/

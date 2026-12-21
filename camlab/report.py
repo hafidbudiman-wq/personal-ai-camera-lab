@@ -112,6 +112,11 @@ def main(argv=None):
         print(f"Server start    : {restarts} kali di jendela ini")
     rejected = [e for e in events if e["kind"] == "auth_rejected"]
     print(f"Akses ditolak   : {len(rejected)}")
+    sets = [e for e in events if e["kind"] == "client_train_set"]
+    if sets:
+        print("\nLatihan (set tersimpan dari halaman Analisa):")
+        for e in sets:
+            print(f"  {e['time'][11:19]}  {e['message']}")
     if events:
         print("\nEvent:")
         for e in events[-40:]:

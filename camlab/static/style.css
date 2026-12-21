@@ -25,3 +25,11 @@ label { color:var(--muted); font-size:12px; display:flex; flex-direction:column;
 .big { font-size:22px; font-weight:700; }
 .muted { color:var(--muted); font-size:12px; }
 canvas.hidden { display:none; }
+/* Analisa gerakan */
+.media canvas.frame { width:100%; max-height:60vh; object-fit:contain; display:block; }
+.hud { position:absolute; right:10px; bottom:10px; background:rgba(0,0,0,.65); border-radius:12px; padding:6px 14px; text-align:center; }
+.hud-reps { font-size:44px; font-weight:800; line-height:1; color:#fff; }
+.hud-sub { font-size:12px; color:var(--muted); }
+.feedback { font-size:20px; font-weight:700; padding:10px 4px; }
+.sets { margin:0; padding-left:18px; }
+nav { margin-left:auto; } nav a { color:#8ab4f8; text-decoration:none; font-weight:600; }

@@ -81,6 +81,8 @@ if [[ -z "$CUR_TS" ]]; then
   sed -i "s|^CAMLAB_TAILSCALE_IP=.*|CAMLAB_TAILSCALE_IP=$TS|" config/camera-lab.env
 fi
 "$PY" -m camlab --check
+# Model AI pose untuk halaman Analisa (~20 MB, sekali saja). Gagal = fitur lain tetap jalan.
+bash bin/fetch-models.sh || echo "PERINGATAN: model pose gagal diunduh. Coba lagi nanti: bash bin/fetch-models.sh"
 
 echo "== 4/5 Auto-start saat boot (opsional) =="
 if [[ $BOOT -eq 1 ]] && is_termux; then
@@ -101,5 +103,6 @@ fi
 echo "== 5/5 Selesai =="
 echo "Mulai server:  bash bin/start.sh        (atau --bg untuk background)"
 echo "Lihat link:    bash bin/url.sh"
+echo "Analisa gerak: bash bin/url.sh --qr-analisa   (scan dari HP analis)"
 echo "Update kode:   bash update.sh"
 echo "Ringkasan uji: bash bin/report.sh --last 10m"

@@ -32,3 +32,14 @@ Tip: catat jam mulai & selesai tiap uji (waktu HP), lalu `bash bin/report.sh --f
 ```
 (tempel di sini)
 ```
+
+## Tambahan: Analisa gerakan (bodyweight)
+
+| # | Uji | Cara | Hasil |
+|---|---|---|---|
+| A1 | Model termuat | HP analis buka `/analisa`, "Mesin AI" hijau (GPU/CPU) | ☐ |
+| A2 | FPS analisa & waktu deteksi | catat angka "FPS analisa" & "Waktu deteksi pose" | ___ FPS / ___ ms |
+| A3 | Squat 10x | hitungan di layar = 10? | ___ / 10 |
+| A4 | Push-up 10x | hitungan di layar = 10? | ___ / 10 |
+| A5 | Koreksi form | sengaja squat dangkal / pinggul turun saat push-up, muncul koreksi? | ☐ |
+| A6 | Log set | ✓ Simpan set, lalu `bash bin/report.sh --last 30m` ada baris "Latihan" | ☐ |

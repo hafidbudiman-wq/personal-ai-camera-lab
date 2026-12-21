@@ -22,6 +22,9 @@ from pathlib import Path
 from . import __version__, netdetect, sysinfo
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
+# mimetypes di Termux/Python lama belum tentu kenal .mjs/.wasm (browser wajib tipe yang benar)
+STATIC_TYPES = {".js": "text/javascript", ".mjs": "text/javascript", ".wasm": "application/wasm",
+                ".task": "application/octet-stream"}
 COOKIE_NAME = "camlab_session"
 FAIL_WINDOW_S = 600
 FAIL_LIMIT = 10
@@ -261,8 +264,8 @@ class Handler(BaseHTTPRequestHandler):
         log.debug("%s %s", self.client_address[0], fmt % args)
 
     # ---- helpers
-    def _security_headers(self):
-        self.send_header("Cache-Control", "no-store")
+    def _security_headers(self, cache="no-store"):
+        self.send_header("Cache-Control", cache)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("X-Frame-Options", "DENY")
@@ -270,16 +273,18 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header(
             "Content-Security-Policy",
             "default-src 'self'; img-src 'self' blob:; media-src 'self' blob:; "
-            "style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'",
+            # wasm-unsafe-eval: WebAssembly untuk model pose (MediaPipe) di halaman Analisa
+            "style-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; "
+            "connect-src 'self'; frame-ancestors 'none'",
         )
 
-    def _send(self, status, body=b"", ctype="text/plain; charset=utf-8", headers=None):
+    def _send(self, status, body=b"", ctype="text/plain; charset=utf-8", headers=None, cache="no-store"):
         if isinstance(body, str):
             body = body.encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
-        self._security_headers()
+        self._security_headers(cache)
         for k, v in (headers or {}).items():
             self.send_header(k, str(v))
         self.end_headers()
@@ -359,6 +364,7 @@ class Handler(BaseHTTPRequestHandler):
             ("GET", "/"): self.r_index,
             ("GET", "/viewer"): self.r_viewer,
             ("GET", "/camera"): self.r_camera,
+            ("GET", "/analisa"): self.r_analisa,
             ("POST", "/api/frame"): self.r_post_frame,
             ("GET", "/api/frame"): self.r_get_frame,
             ("GET", "/api/status"): self.r_status,
@@ -383,15 +389,20 @@ class Handler(BaseHTTPRequestHandler):
     def r_camera(self, query):
         self.r_static("camera.html")
 
+    def r_analisa(self, query):
+        self.r_static("analisa.html")
+
     def r_static(self, name):
         target = (STATIC_DIR / name).resolve()
         if STATIC_DIR not in target.parents or not target.is_file():
             self._send(HTTPStatus.NOT_FOUND, "404\n")
             return
-        ctype = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
+        ctype = STATIC_TYPES.get(target.suffix) or mimetypes.guess_type(target.name)[0] or "application/octet-stream"
         if ctype.startswith("text/") or ctype in ("application/javascript",):
             ctype += "; charset=utf-8"
-        self._send(HTTPStatus.OK, target.read_bytes(), ctype)
+        # File model AI besar (~20 MB) dan berversi: boleh di-cache browser supaya tidak diunduh ulang.
+        cache = "private, max-age=604800" if name.startswith("vendor/") else "no-store"
+        self._send(HTTPStatus.OK, target.read_bytes(), ctype, cache=cache)
 
     def _read_body(self, limit):
         try:

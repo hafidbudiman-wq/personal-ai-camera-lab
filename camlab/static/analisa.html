@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CamLab · Analisa Gerakan</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <h1>🏋️ CamLab · Analisa Gerakan</h1>
+  <span id="device" class="muted"></span>
+  <span id="conn" class="muted">menyiapkan…</span>
+  <nav><a href="/viewer">🛰️ Viewer</a></nav>
+</header>
+<main>
+  <section>
+    <div class="media">
+      <div id="banner" class="banner"></div>
+      <canvas id="view" class="frame"></canvas>
+      <div class="hud"><div id="h-reps" class="hud-reps">0</div><div id="h-sub" class="hud-sub">repetisi</div></div>
+    </div>
+    <div id="feedback" class="feedback muted">Buka halaman Kamera di HP kamera dulu, lalu pilih latihan.</div>
+  </section>
+  <section class="card">
+    <div class="controls">
+      <label>Latihan
+        <select id="exercise">
+          <option value="squat">Squat</option>
+          <option value="pushup">Push-up</option>
+          <option value="situp">Sit-up</option>
+          <option value="plank">Plank (tahan)</option>
+        </select>
+      </label>
+      <button id="save" class="primary">✓ Simpan set</button>
+      <button id="reset">↺ Reset</button>
+      <button id="voice">🔊 Suara: ON</button>
+    </div>
+    <p id="tip" class="muted"></p>
+    <table>
+      <tr><td>Repetisi / bagus</td><td id="a-reps" class="big">0 / 0</td></tr>
+      <tr><td id="a-metric-name">Sudut</td><td id="a-metric">-</td></tr>
+      <tr><td>Fase</td><td id="a-phase">-</td></tr>
+      <tr><td>Sisi badan dipakai</td><td id="a-side">-</td></tr>
+      <tr><td>FPS analisa</td><td id="a-fps">-</td></tr>
+      <tr><td>Waktu deteksi pose</td><td id="a-ms">-</td></tr>
+      <tr><td>Umur frame dari kamera</td><td id="a-age">-</td></tr>
+      <tr><td>Mesin AI</td><td id="a-engine">memuat model…</td></tr>
+    </table>
+    <h3>Set tersimpan</h3>
+    <ul id="sets" class="sets"></ul>
+    <p class="muted">AI jalan di browser HP ini (MediaPipe Pose, lokal, tanpa internet, tanpa biaya).
+      Gambar diambil dari HP kamera lewat Tailscale/localhost. Hasil set dicatat ke log server.</p>
+  </section>
+</main>
+<script type="module" src="/static/analisa.js"></script>
+</body>
+</html>

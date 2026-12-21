@@ -12,14 +12,19 @@ echo
 echo "=== Link CamLab (RAHASIA, berisi token) ==="
 echo "Kamera (buka di Chrome HP INI):  http://127.0.0.1:$PORT/camera?token=$TOKEN"
 echo "Viewer di HP ini:                http://127.0.0.1:$PORT/viewer?token=$TOKEN"
+echo "Analisa gerakan di HP ini:       http://127.0.0.1:$PORT/analisa?token=$TOKEN"
 if [[ -n "$TS_IP" ]]; then
   echo "Viewer dari device lain (Tailscale): http://$TS_IP:$PORT/viewer?token=$TOKEN"
+  echo "Analisa gerakan dari HP lain (Tailscale): http://$TS_IP:$PORT/analisa?token=$TOKEN"
 else
   echo "Viewer via Tailscale: (IP Tailscale belum terdeteksi — nyalakan aplikasi Tailscale)"
 fi
 echo
-if [[ "${1:-}" == "--qr" ]] && command -v qrencode >/dev/null && [[ -n "$TS_IP" ]]; then
-  qrencode -t ANSIUTF8 "http://$TS_IP:$PORT/viewer?token=$TOKEN"
+if [[ "${1:-}" == --qr* ]] && command -v qrencode >/dev/null && [[ -n "$TS_IP" ]]; then
+  PAGE=viewer
+  [[ "$1" == "--qr-analisa" ]] && PAGE=analisa
+  echo "QR halaman $PAGE (scan dari HP lain yang Tailscale-nya Connected):"
+  qrencode -t ANSIUTF8 "http://$TS_IP:$PORT/$PAGE?token=$TOKEN"
 fi
 if [[ "${1:-}" == "--open" ]] && command -v termux-open-url >/dev/null; then
   termux-open-url "http://127.0.0.1:$PORT/camera?token=$TOKEN"

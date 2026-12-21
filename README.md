@@ -66,6 +66,7 @@ bash install.sh
 bash bin/start.sh --bg     # server jalan di background + termux-wake-lock
 bash bin/url.sh            # tampilkan link (RAHASIA, berisi token)
 bash bin/url.sh --qr       # + QR code link viewer Tailscale
+bash bin/url.sh --qr-analisa   # QR halaman Analisa gerakan
 ```
 
 1. Di **Chrome HP kamera**, buka link **Kamera** (`http://127.0.0.1:8080/camera?token=...`) → izinkan kamera → **▶ Mulai**.
@@ -86,6 +87,27 @@ Perintah lain:
 | `bash install.sh --boot` | pasang auto-start server saat HP nyala (Termux:Boot) |
 
 Log ada di `logs/`: `camlab.log` (teks), `events.jsonl` (event penting), `metrics.csv` (tiap 10 dtk: FPS, umur frame, baterai, suhu, RAM, CPU).
+
+## C2. Analisa gerakan (bodyweight training)
+
+Satu HP jadi **kamera**, HP lain jadi **analis** yang melihat gerakan, menghitung repetisi, dan mengoreksi form.
+AI-nya **MediaPipe Pose Landmarker lite** (Google, lisensi Apache-2.0): jalan di browser HP analis, lokal, gratis, tanpa API.
+
+1. HP kamera: model diunduh sekali saat `install.sh` (~20 MB, cek sha256). Manual: `bash bin/fetch-models.sh`.
+2. HP kamera: buka halaman **Kamera** → ▶ Mulai. Taruh HP di **samping** badan, seluruh badan kelihatan.
+3. HP analis (Tailscale Connected, akun sama): di Termux HP kamera jalankan `bash bin/url.sh --qr-analisa`, scan QR-nya.
+   Atau dari Viewer tekan menu **🏋️ Analisa gerakan**.
+4. Pilih latihan: **Squat, Push-up, Sit-up, Plank**. Hitungan & koreksi juga diucapkan (suara bisa dimatikan).
+5. **✓ Simpan set** → tercatat di log; lihat lagi dengan `bash bin/report.sh --last 1h`.
+
+| Latihan | Yang diukur | Koreksi |
+|---|---|---|
+| Squat | sudut lutut (rep: < 120° lalu > 160°) | kurang dalam (> 100°), badan terlalu membungkuk |
+| Push-up | sudut siku (rep: < 110° lalu > 150°) | kurang turun (> 95°), pinggul turun / terlalu naik |
+| Sit-up | sudut pinggul (rep: < 75° lalu > 110°) | kurang naik |
+| Plank | garis bahu–pinggul–kaki | pinggul turun / terlalu naik; hitung detik form bagus |
+
+Ini alat bantu latihan, bukan penilaian medis. Hasil paling akurat kalau kamera di samping, setinggi pinggul (squat) atau lantai (push-up/plank), cahaya cukup.
 
 ## D. HP lain: ambil dari GitHub
 
@@ -110,7 +132,7 @@ install.sh         instalasi per HP (aman diulang)
 update.sh          git pull + restart
 config/            *.env lokal (tidak di-commit), contoh: camera-lab.example.env
 docs/              lembar uji V0.1
-tests/             python -m unittest
+tests/             python -m unittest  +  node tests/test_exercises.mjs
 ```
 
-Tes otomatis: `python -m unittest -v`.
+Tes otomatis: `python -m unittest -v` dan `node tests/test_exercises.mjs` (logika hitung repetisi).

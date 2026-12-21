@@ -113,6 +113,26 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(r.status, 404)
 
 
+    def test_08_analisa_page_and_wasm_csp(self):
+        r, data = self.req("GET", "/analisa")
+        self.assertEqual(r.status, 200)
+        self.assertIn(b"analisa.js", data)
+        self.assertIn("'wasm-unsafe-eval'", r.getheader("Content-Security-Policy"))
+        r, _ = self.req("GET", "/static/exercises.js")
+        self.assertTrue(r.getheader("Content-Type").startswith("text/javascript"))
+        r, _ = self.req("GET", "/analisa", auth=False)
+        self.assertEqual(r.status, 401)
+
+    def test_09_vendor_types_and_cache(self):
+        vendor = Path(__file__).resolve().parent.parent / "camlab/static/vendor/mediapipe"
+        if not (vendor / "vision_wasm_internal.wasm").exists():
+            self.skipTest("model belum diunduh (bash bin/fetch-models.sh)")
+        r, data = self.req("GET", "/static/vendor/mediapipe/vision_wasm_internal.wasm")
+        self.assertEqual(r.getheader("Content-Type"), "application/wasm")
+        self.assertIn("max-age", r.getheader("Cache-Control"))
+        self.assertEqual(data[:4], b"\0asm")
+
+
 class BindRulesTest(unittest.TestCase):
     def test_bind_rules(self):
         for bad in ("0.0.0.0", "::", "192.168.1.5", "10.0.0.2", "8.8.8.8", "100.100.100.100"):
