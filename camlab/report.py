@@ -73,7 +73,9 @@ def main(argv=None):
           f"{datetime.fromtimestamp(end / 1000):%Y-%m-%d %H:%M:%S}")
     print(f"Sampel metrics: {len(rows)}   Event: {len(events)}")
     if rows:
-        frames = int(rows[-1]["frames_total"]) - int(rows[0]["frames_total"])
+        # frames_total restarts at 0 when the server restarts: sum the increments instead
+        totals = [int(r["frames_total"]) for r in rows]
+        frames = sum((b - a) if b >= a else b for a, b in zip(totals, totals[1:]))
         dur = (int(rows[-1]["ts_ms"]) - int(rows[0]["ts_ms"])) / 1000 or 1
         fps = [x for x in (fnum(r["fps_in_5s"]) for r in rows) if x is not None]
         age = [x for x in (fnum(r["last_frame_age_s"]) for r in rows) if x is not None]
@@ -105,6 +107,9 @@ def main(argv=None):
         longest = max([e.get("gap_seconds", 0) for e in ends] or [0])
         still = " (masih putus di akhir jendela)" if len(starts) > len(ends) else ""
         print(f"Putus (gap)     : {max(len(starts), len(ends))} kali, terlama yang pulih {longest:.1f} dtk{still}")
+    restarts = sum(1 for e in events if e["kind"] == "start")
+    if restarts:
+        print(f"Server start    : {restarts} kali di jendela ini")
     rejected = [e for e in events if e["kind"] == "auth_rejected"]
     print(f"Akses ditolak   : {len(rejected)}")
     if events:
