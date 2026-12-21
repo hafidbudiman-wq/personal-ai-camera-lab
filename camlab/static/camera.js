@@ -7,6 +7,14 @@ const session = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random())
 let stream = null, running = false, inflight = false, inflightSince = 0, seq = 0, videoFrames = 0;
 let sentTimes = [], wakeLock = null, wantWake = false;
 const ticker = new Worker("/static/ticker.js");
+// Only one camera tab may send: a tab that starts tells older tabs to stop.
+const channel = "BroadcastChannel" in window ? new BroadcastChannel("camlab-camera") : null;
+if (channel) channel.onmessage = (e) => {
+  if (e.data && e.data.type === "takeover" && e.data.session !== session && running) {
+    stopCamera();
+    banner("Kamera dipakai tab lain. Tab ini dihentikan, boleh ditutup.", "warn");
+  }
+};
 
 function setText(id, text, cls) { const el = $(id); el.textContent = text; el.className = cls || ""; }
 function banner(text, cls) { const b = $("banner"); b.textContent = text || ""; b.className = "banner" + (text ? " show " + cls : ""); }
@@ -66,6 +74,7 @@ async function startCamera() {
   track.addEventListener("ended", () => { clientEvent("track_ended", "Track kamera berakhir"); banner("Kamera berhenti (track ended) — tekan Mulai lagi", "bad"); });
   countVideoFrames();
   running = true;
+  if (channel) channel.postMessage({ type: "takeover", session });
   ticker.postMessage({ interval: Math.round(1000 / Number($("fps").value)) });
   setText("s-state", "mengirim", "ok");
   setText("s-err", "-");
