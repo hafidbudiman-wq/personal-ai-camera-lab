@@ -136,6 +136,8 @@ Ulangi **A** dan **B** di HP itu. Tiap HP otomatis dapat token sendiri dan confi
 
 ## E. Uji fisik V0.1
 
+Arsitektur lengkap (diagram): **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**.
+
 Isi lembar uji: **[docs/TEST-SHEET-V0.1.md](docs/TEST-SHEET-V0.1.md)**. Hasilnya jadi dasar keputusan V0.2 (tetap browser vs pindah ke APK native).
 
 ## Batasan yang sudah diketahui (Arsitektur A)
