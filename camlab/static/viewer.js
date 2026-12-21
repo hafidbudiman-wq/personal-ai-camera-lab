@@ -1,0 +1,90 @@
+"use strict";
+const $ = (id) => document.getElementById(id);
+let lastSeq = 0, lastUrl = null, gotAt = 0, ageAtGet = null, shown = [], failures = 0, lastMeta = {};
+
+function setText(id, text, cls) { const el = $(id); el.textContent = text; el.className = cls || ""; }
+function banner(text, cls) { const b = $("banner"); b.textContent = text || ""; b.className = "banner" + (text ? " show " + cls : ""); }
+function pad(n, w = 2) { return String(n).padStart(w, "0"); }
+function stamp(ms) { const d = new Date(Number(ms)); return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(), 3)}`; }
+function dur(s) { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h}j ${m}m` : m ? `${m}m ${s % 60}d` : `${s}d`; }
+
+async function frameLoop() {
+  for (;;) {
+    try {
+      const res = await fetch(`/api/frame?after=${lastSeq}&wait=2`, { cache: "no-store" });
+      if (res.status === 401) { setText("conn", "401 — buka link dengan ?token=", "bad"); await sleep(5000); continue; }
+      failures = 0;
+      setText("conn", "terhubung", "ok");
+      if (res.status === 200) {
+        const h = res.headers;
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        $("frame").src = url;
+        if (lastUrl) URL.revokeObjectURL(lastUrl);
+        lastUrl = url;
+        lastSeq = Number(h.get("X-Server-Seq"));
+        ageAtGet = Number(h.get("X-Age-Ms"));
+        gotAt = performance.now();
+        lastMeta = { stalled: h.get("X-Stalled") === "1", static: h.get("X-Static") === "1" };
+        setText("v-seq", `${h.get("X-Client-Seq") || "?"} / ${lastSeq}`);
+        setText("v-cts", h.get("X-Client-Ts") ? stamp(h.get("X-Client-Ts")) : "-");
+        shown.push(Date.now());
+        shown = shown.filter((t) => Date.now() - t < 5000);
+        setText("v-fps", (shown.length / 5).toFixed(1));
+      }
+      await sleep(30);
+    } catch (err) {
+      failures++;
+      setText("conn", `server tidak terjangkau (percobaan ${failures}) — mencoba lagi…`, "bad");
+      await sleep(Math.min(10000, 500 * failures));
+    }
+  }
+}
+
+function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+
+function tickAge() {
+  if (ageAtGet === null) return;
+  const age = (ageAtGet + (performance.now() - gotAt)) / 1000;
+  setText("v-age", `${age.toFixed(1)} dtk`, age < 1.5 ? "big ok" : age < 5 ? "big warn" : "big bad");
+  if (age >= 5) banner(`FRAME BASI: tidak ada frame baru selama ${age.toFixed(0)} dtk (kamera berhenti / koneksi putus)`, "bad");
+  else if (lastMeta.stalled) banner("Kamera tidak menghasilkan frame baru (beku)", "warn");
+  else if (lastMeta.static) banner("Gambar identik terus — mungkin beku (atau memang diam)", "warn");
+  else banner("");
+}
+
+async function statusLoop() {
+  for (;;) {
+    try {
+      const st = await (await fetch("/api/status", { cache: "no-store" })).json();
+      const c = st.camera, s = st.system, b = s.battery;
+      $("device").textContent = `${st.device} · v${st.version}`;
+      setText("st-fps", c.fps_in_5s.toFixed(1));
+      setText("st-total", String(c.frames_total));
+      const vis = c.last.visibility;
+      setText("st-vis", vis ? (vis === "visible" ? "terlihat" : "background / layar mati") : "-", vis === "visible" ? "ok" : "warn");
+      setText("st-bat", b ? `${b.percent}% · ${b.status}` : "n/a (pasang termux-api)");
+      const t1 = b && b.temperature_c != null ? `${b.temperature_c.toFixed(1)}°C` : "n/a";
+      const t2 = s.thermal_max_c != null ? `${s.thermal_max_c}°C` : "n/a";
+      setText("st-temp", `${t1} / ${t2}`, b && b.temperature_c >= 42 ? "bad" : "");
+      setText("st-ram", s.memory ? `${s.memory.available_mb} / ${s.memory.total_mb} MB` : "n/a");
+      setText("st-cpu", `${s.server_cpu_percent ?? "n/a"}% / ${s.loadavg_1m ?? "n/a"}`);
+      setText("st-up", dur(st.uptime_s));
+      setText("st-listen", st.listen.map((ip) => `${ip}:${st.port}`).join(", "));
+      const ev = await (await fetch("/api/events", { cache: "no-store" })).json();
+      const ul = $("events");
+      ul.textContent = "";
+      ev.events.slice(-25).reverse().forEach((e) => {
+        const li = document.createElement("li");
+        li.textContent = `${e.time.slice(11, 19)} ${e.kind}: ${e.message}`;
+        if (/rejected|gap_start|stalled|static|error|ended|mute$/.test(e.kind)) li.className = "warn";
+        ul.appendChild(li);
+      });
+    } catch (err) { /* frameLoop shows connection state */ }
+    await sleep(2000);
+  }
+}
+
+setInterval(tickAge, 250);
+frameLoop();
+statusLoop();

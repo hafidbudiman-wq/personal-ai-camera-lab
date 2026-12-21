@@ -1,0 +1,9 @@
+# Rahasia & konfigurasi lokal per HP (JANGAN di-commit)
+config/*.env
+!config/camera-lab.example.env
+# Log uji fisik
+logs/
+# Python
+__pycache__/
+*.pyc
+.venv/

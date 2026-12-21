@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CamLab · Kamera</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <h1>📷 CamLab V0.1 · Halaman Kamera</h1>
+  <span class="muted">Buka di Chrome HP kamera via http://127.0.0.1 (wajib localhost agar kamera diizinkan)</span>
+</header>
+<main>
+  <section>
+    <div class="media">
+      <div id="banner" class="banner"></div>
+      <video id="video" playsinline muted autoplay></video>
+    </div>
+    <canvas id="canvas" class="hidden"></canvas>
+    <canvas id="thumb" class="hidden" width="16" height="9"></canvas>
+  </section>
+  <section class="card">
+    <div class="controls">
+      <label>Kamera
+        <select id="facing"><option value="environment">Belakang</option><option value="user">Depan</option></select>
+      </label>
+      <label>Resolusi
+        <select id="res">
+          <option value="640x480">640×480</option>
+          <option value="1280x720" selected>1280×720</option>
+        </select>
+      </label>
+      <label>FPS kirim
+        <select id="fps"><option>5</option><option selected>10</option><option>15</option></select>
+      </label>
+      <label>Kualitas JPEG
+        <select id="quality"><option value="0.5">0.5</option><option value="0.7" selected>0.7</option><option value="0.85">0.85</option></select>
+      </label>
+    </div>
+    <p class="controls">
+      <button id="start" class="primary">▶ Mulai</button>
+      <button id="stop">■ Stop</button>
+      <button id="wake">Layar tetap nyala: OFF</button>
+    </p>
+    <table>
+      <tr><td>Status</td><td id="s-state">belum mulai</td></tr>
+      <tr><td>Frame terkirim (seq)</td><td id="s-seq" class="big">0</td></tr>
+      <tr><td>FPS kirim (5 dtk)</td><td id="s-fps">-</td></tr>
+      <tr><td>Frame kamera (video)</td><td id="s-vf">-</td></tr>
+      <tr><td>Waktu kirim terakhir</td><td id="s-rtt">-</td></tr>
+      <tr><td>Resolusi aktual</td><td id="s-res">-</td></tr>
+      <tr><td>Halaman terlihat?</td><td id="s-vis">-</td></tr>
+      <tr><td>Error</td><td id="s-err">-</td></tr>
+    </table>
+    <p class="muted">Tiap frame diberi nomor urut + timestamp (juga tercetak di gambar) supaya frame beku terdeteksi.
+      Untuk uji layar mati, matikan "Layar tetap nyala" lalu tekan tombol power.</p>
+  </section>
+</main>
+<script src="/static/camera.js"></script>
+</body>
+</html>

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CamLab · Viewer</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <h1>🛰️ CamLab V0.1 · Viewer</h1>
+  <span id="device" class="muted"></span>
+  <span id="conn" class="muted">menghubungkan…</span>
+</header>
+<main>
+  <section>
+    <div class="media">
+      <div id="banner" class="banner"></div>
+      <img id="frame" alt="Belum ada frame. Buka halaman kamera di HP kamera.">
+    </div>
+    <table class="card">
+      <tr><td>Umur frame (sekarang)</td><td id="v-age" class="big">-</td></tr>
+      <tr><td>Seq kamera / seq server</td><td id="v-seq">-</td></tr>
+      <tr><td>Timestamp kamera</td><td id="v-cts">-</td></tr>
+      <tr><td>FPS tampil di viewer</td><td id="v-fps">-</td></tr>
+    </table>
+  </section>
+  <section>
+    <div class="card">
+      <table>
+        <tr><td>FPS masuk ke server</td><td id="st-fps">-</td></tr>
+        <tr><td>Total frame</td><td id="st-total">-</td></tr>
+        <tr><td>Halaman kamera</td><td id="st-vis">-</td></tr>
+        <tr><td>Baterai</td><td id="st-bat">-</td></tr>
+        <tr><td>Suhu baterai / thermal</td><td id="st-temp">-</td></tr>
+        <tr><td>RAM tersedia</td><td id="st-ram">-</td></tr>
+        <tr><td>CPU server / load</td><td id="st-cpu">-</td></tr>
+        <tr><td>Uptime server</td><td id="st-up">-</td></tr>
+        <tr><td>Listen</td><td id="st-listen">-</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <strong>Event terakhir</strong>
+      <ul id="events"></ul>
+    </div>
+  </section>
+</main>
+<script src="/static/viewer.js"></script>
+</body>
+</html>
