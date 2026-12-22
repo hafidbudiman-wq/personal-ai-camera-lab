@@ -1,0 +1,19 @@
+package id.camlab.camera
+
+import android.content.Context
+import android.view.Surface
+
+/** App-private settings. The token is generated on this phone and never leaves it except through the QR code. */
+object Settings {
+    private fun prefs(c: Context) = c.getSharedPreferences("camlab", Context.MODE_PRIVATE)
+
+    @Synchronized fun token(c: Context): String = prefs(c).getString("token", null) ?: rotateToken(c)
+    @Synchronized fun rotateToken(c: Context): String = Auth.newToken().also { prefs(c).edit().putString("token", it).commit() }
+
+    fun front(c: Context) = prefs(c).getBoolean("front", false)
+    fun setFront(c: Context, v: Boolean) = prefs(c).edit().putBoolean("front", v).apply()
+
+    /** Surface.ROTATION_*: how the phone stands. The service has no screen to read this from while it is off. */
+    fun rotation(c: Context) = prefs(c).getInt("rotation", Surface.ROTATION_0)
+    fun setRotation(c: Context, v: Int) = prefs(c).edit().putInt("rotation", v).apply()
+}

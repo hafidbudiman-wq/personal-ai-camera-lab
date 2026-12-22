@@ -149,6 +149,7 @@ Isi lembar uji: **[docs/TEST-SHEET-V0.1.md](docs/TEST-SHEET-V0.1.md)**. Hasilnya
 ## Struktur
 
 ```
+android/           aplikasi Android V0.2 (prototipe), lihat android/README.md
 camlab/            server (Python stdlib) + halaman web (static/)
 bin/               start/stop/url/status/report/rotate-token
 install.sh         instalasi per HP (aman diulang)

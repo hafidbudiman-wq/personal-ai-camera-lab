@@ -1,0 +1,221 @@
+package id.camlab.camera
+
+import java.io.BufferedInputStream
+import java.io.InputStream
+import java.io.OutputStream
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.net.URLDecoder
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.SynchronousQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
+
+/**
+ * Small HTTP server with the same routes and rules as the Termux version (camlab/server.py):
+ * binds only to loopback and Tailscale addresses, and every request needs the token.
+ */
+class WebServer(
+    private val port: Int,
+    private val auth: Auth,
+    private val frames: Frames,
+    private val asset: (String) -> ByteArray?,
+    private val statusJson: () -> String,
+    private val eventsJson: () -> String,
+    private val clientEvent: (String, String) -> Unit,
+    private val event: (String, String) -> Unit,
+) {
+    private val servers = ConcurrentHashMap<InetAddress, ServerSocket>()
+    private val clients = ConcurrentHashMap.newKeySet<Socket>()
+    private val pool = ThreadPoolExecutor(0, 32, 30, TimeUnit.SECONDS, SynchronousQueue())
+
+    val listening: List<String> get() = servers.keys.mapNotNull { it.hostAddress }.sorted()
+    fun localPort(a: InetAddress) = servers[a]?.localPort
+
+    fun listen(address: InetAddress) {
+        require(Net.mayBind(address)) { "Hanya boleh 127.0.0.1 atau IP Tailscale" }
+        if (servers.containsKey(address)) return
+        val s = ServerSocket()
+        s.reuseAddress = true
+        try { s.bind(InetSocketAddress(address, port), 32) } catch (e: Exception) { s.close(); throw e }
+        servers[address] = s
+        Thread({ acceptLoop(s) }, "camlab-accept").apply { isDaemon = true }.start()
+        event("listen", "Mendengarkan di ${address.hostAddress}:${s.localPort}")
+    }
+
+    /** Drops every non-loopback listener except [keep] (Tailscale turned off, or its address changed). */
+    fun dropOthers(keep: InetAddress?) {
+        for (a in servers.keys) if (!a.isLoopbackAddress && a != keep) {
+            servers.remove(a)?.close()
+            event("listen_stop", "Berhenti mendengarkan di ${a.hostAddress}")
+        }
+    }
+
+    fun stop() {
+        servers.values.forEach { it.close() }
+        servers.clear()
+        clients.forEach { runCatching { it.close() } }
+        pool.shutdownNow()
+    }
+
+    private fun acceptLoop(s: ServerSocket) {
+        while (!s.isClosed) {
+            val c = try { s.accept() } catch (e: Exception) { if (s.isClosed) return; Thread.sleep(100); continue }
+            clients.add(c)
+            try { pool.execute { serve(c) } } catch (e: RejectedExecutionException) { clients.remove(c); runCatching { c.close() } }
+        }
+    }
+
+    private class Request(val method: String, val path: String, val query: Map<String, String>,
+                          val headers: Map<String, String>, val body: ByteArray)
+    private class BadRequest(val code: Int) : Exception()
+
+    private fun serve(c: Socket) {
+        try {
+            c.use {
+                c.soTimeout = 30_000
+                c.tcpNoDelay = true
+                val input = BufferedInputStream(c.getInputStream())
+                val out = c.getOutputStream()
+                val ip = c.inetAddress.hostAddress ?: "?"
+                while (true) {
+                    val r = try { read(input) ?: return } catch (e: BadRequest) {
+                        send(out, "GET", e.code, "Permintaan tidak valid\n".toByteArray(), close = true); return
+                    }
+                    if (!handle(r, ip, out) || r.headers["connection"].equals("close", true)) return
+                }
+            }
+        } catch (_: java.io.IOException) { // client went away
+        } finally { clients.remove(c) }
+    }
+
+    private fun line(i: InputStream, first: Boolean): String? {
+        val sb = StringBuilder()
+        while (true) {
+            val b = i.read()
+            if (b < 0) return if (first && sb.isEmpty()) null else throw BadRequest(400)
+            if (b == '\n'.code) return sb.toString().trimEnd('\r')
+            if (sb.length >= 8192) throw BadRequest(431)
+            sb.append(b.toChar())
+        }
+    }
+
+    private fun read(i: InputStream): Request? {
+        val start = line(i, true) ?: return null
+        val p = start.split(' ')
+        if (p.size != 3 || !p[1].startsWith("/")) throw BadRequest(400)
+        val headers = HashMap<String, String>()
+        while (true) {
+            val l = line(i, false)!!
+            if (l.isEmpty()) break
+            if (headers.size >= 64) throw BadRequest(431)
+            headers[l.substringBefore(':').trim().lowercase()] = l.substringAfter(':', "").trim()
+        }
+        if (headers.containsKey("transfer-encoding")) throw BadRequest(400)
+        val len = headers["content-length"]?.let { it.toIntOrNull() ?: throw BadRequest(400) } ?: 0
+        if (len < 0 || len > 4096) throw BadRequest(413)
+        val body = ByteArray(len)
+        var n = 0
+        while (n < len) { val k = i.read(body, n, len - n); if (k < 0) throw BadRequest(400); n += k }
+        val query = LinkedHashMap<String, String>()
+        try {
+            p[1].substringAfter('?', "").split('&').filter { it.isNotEmpty() }.forEach {
+                query[URLDecoder.decode(it.substringBefore('='), "UTF-8")] = URLDecoder.decode(it.substringAfter('=', ""), "UTF-8")
+            }
+        } catch (e: IllegalArgumentException) { throw BadRequest(400) }
+        return Request(p[0], p[1].substringBefore('?'), query, headers, body)
+    }
+
+    /** Returns false when the connection must be closed. */
+    private fun handle(r: Request, ip: String, out: OutputStream): Boolean {
+        fun text(code: Int, s: String, close: Boolean = false, extra: Map<String, String> = emptyMap()) =
+            send(out, r.method, code, s.toByteArray(), headers = extra, close = close)
+        fun json(s: String) = send(out, r.method, 200, s.toByteArray(), "application/json; charset=utf-8")
+
+        if (r.path == "/favicon.ico") { text(204, ""); return true }
+        if (auth.blocked(ip)) { text(429, "Terlalu banyak percobaan gagal. Coba lagi nanti.\n", true); return false }
+        val cookie = (r.headers["cookie"] ?: "").split(';').map { it.trim() }
+            .firstOrNull { it.startsWith("$COOKIE=") }?.substringAfter('=')
+        val bearer = r.headers["authorization"]?.takeIf { it.startsWith("Bearer ") }?.substring(7)?.trim()
+        val viaUrl = auth.tokenOk(r.query["token"])
+        if (viaUrl && r.method == "GET") {
+            // Move the token from the URL into an HttpOnly cookie.
+            text(303, "", extra = mapOf("Location" to r.path,
+                "Set-Cookie" to "$COOKIE=${auth.cookie}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000"))
+            return true
+        }
+        if (!viaUrl && !auth.tokenOk(bearer) && !auth.cookieOk(cookie)) {
+            auth.fail(ip)
+            event("auth_rejected", "Akses ditolak dari $ip ke ${r.path.take(80)}")
+            text(401, "401 - Akses ditolak. Scan ulang QR dari aplikasi CamLab.\n", true)
+            return false
+        }
+        if (r.method == "POST") {
+            if (r.path != "/api/client-event") { text(404, "404\n"); return true }
+            val o = try { org.json.JSONObject(String(r.body)) } catch (e: org.json.JSONException) { text(400, "JSON tidak valid\n"); return true }
+            clientEvent("client_" + o.optString("kind", "client").take(40), o.optString("detail").take(300))
+            json("{\"ok\":true}")
+            return true
+        }
+        if (r.method != "GET" && r.method != "HEAD") { text(405, "405\n"); return true }
+        when (r.path) {
+            "/" -> text(302, "", extra = mapOf("Location" to "/viewer"))
+            "/viewer", "/analisa" -> static(r, out, r.path.drop(1) + ".html")
+            "/api/status" -> json(statusJson())
+            "/api/events" -> json(eventsJson())
+            "/api/frame" -> frame(r, out)
+            else -> if (r.path.startsWith("/static/")) static(r, out, r.path.substring(8)) else text(404, "404\n")
+        }
+        return true
+    }
+
+    private fun frame(r: Request, out: OutputStream) {
+        val after = r.query["after"]?.toLongOrNull() ?: 0
+        val wait = ((r.query["wait"]?.toDoubleOrNull() ?: 0.0).coerceIn(0.0, 5.0) * 1000).toLong()
+        val f = frames.waitNewer(after, wait) ?: return send(out, r.method, 204, ByteArray(0))
+        send(out, r.method, 200, f.jpeg, "image/jpeg", mapOf(
+            "X-Server-Seq" to "${f.seq}", "X-Client-Seq" to "${f.seq}", "X-Client-Ts" to "${f.tsMs}",
+            "X-Server-Ts" to "${f.tsMs}", "X-Age-Ms" to "${System.currentTimeMillis() - f.tsMs}",
+            "X-Stalled" to "0", "X-Static" to if (f.static) "1" else "0"))
+    }
+
+    private fun static(r: Request, out: OutputStream, name: String) {
+        val data = if (NAME.matches(name) && ".." !in name) asset(name) else null
+        if (data == null) return send(out, r.method, 404, "404\n".toByteArray())
+        val type = TYPES[name.substringAfterLast('.')] ?: "application/octet-stream"
+        val cache = if (name.startsWith("vendor/")) "private, max-age=604800" else "no-store"
+        send(out, r.method, 200, data, type, cache = cache)
+    }
+
+    private fun send(out: OutputStream, method: String, code: Int, body: ByteArray, type: String = "text/plain; charset=utf-8",
+                     headers: Map<String, String> = emptyMap(), cache: String = "no-store", close: Boolean = false) {
+        val h = StringBuilder("HTTP/1.1 $code ${REASONS[code] ?: "Status"}\r\n")
+        h.append("Content-Type: $type\r\n")
+        if (code != 204) h.append("Content-Length: ${body.size}\r\n")
+        h.append("Cache-Control: $cache\r\n").append(SECURITY)
+        headers.forEach { (k, v) -> h.append("$k: $v\r\n") }
+        if (close) h.append("Connection: close\r\n")
+        h.append("\r\n")
+        out.write(h.toString().toByteArray(Charsets.ISO_8859_1))
+        if (method != "HEAD" && code != 204) out.write(body)
+        out.flush()
+    }
+
+    companion object {
+        const val COOKIE = "camlab_app"
+        private val NAME = Regex("[A-Za-z0-9_./-]+")
+        private val REASONS = mapOf(200 to "OK", 204 to "No Content", 302 to "Found", 303 to "See Other", 400 to "Bad Request",
+            401 to "Unauthorized", 404 to "Not Found", 405 to "Method Not Allowed", 413 to "Payload Too Large",
+            429 to "Too Many Requests", 431 to "Header Too Large")
+        private val TYPES = mapOf("html" to "text/html; charset=utf-8", "css" to "text/css; charset=utf-8",
+            "js" to "text/javascript; charset=utf-8", "mjs" to "text/javascript; charset=utf-8",
+            "wasm" to "application/wasm", "txt" to "text/plain; charset=utf-8")
+        private const val SECURITY = "X-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\n" +
+            "X-Frame-Options: DENY\r\nContent-Security-Policy: default-src 'self'; img-src 'self' blob:; " +
+            "style-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; " +
+            "connect-src 'self'; frame-ancestors 'none'\r\n"
+    }
+}

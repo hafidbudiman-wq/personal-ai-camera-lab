@@ -9,3 +9,12 @@ __pycache__/
 .venv/
 # Model AI (diunduh oleh bin/fetch-models.sh, tidak di-commit)
 camlab/static/vendor/
+
+# Android build
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.kotlin/
+*.jks
+*.apk
