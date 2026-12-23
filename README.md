@@ -1,5 +1,7 @@
 # Personal AI Camera Lab — V0.1
 
+**[⬇️ Download APK CamLab](https://github.com/hafidbudiman-wq/personal-ai-camera-lab/raw/apk/CamLab.apk)** (HP kamera, Android 9+, tanpa Termux; prototipe V0.2). Cara pakai: [android/README.md](android/README.md).
+
 **Phone as Server + Browser Camera Test** (Arsitektur A, prototipe).
 
 HP Android bekas jadi server kamera: Chrome di HP mengambil gambar kamera → dikirim ke server Python lokal (Termux) → dilihat dari browser mana pun lewat **Tailscale**. Belum ada AI di V0.1; tujuan versi ini adalah **mengukur** apakah arsitektur browser kuat jalan di background / layar mati, sebelum memutuskan pindah ke APK native (V0.2).
