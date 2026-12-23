@@ -13,6 +13,7 @@ echo "=== Link CamLab (RAHASIA, berisi token) ==="
 echo "Kamera (buka di Chrome HP INI):  http://127.0.0.1:$PORT/camera?token=$TOKEN"
 echo "Viewer di HP ini:                http://127.0.0.1:$PORT/viewer?token=$TOKEN"
 echo "Analisa gerakan di HP ini:       http://127.0.0.1:$PORT/analisa?token=$TOKEN"
+echo "Deteksi benda di HP ini:         http://127.0.0.1:$PORT/deteksi?token=$TOKEN"
 if [[ -n "$TS_IP" ]]; then
   echo "Viewer dari device lain (Tailscale): http://$TS_IP:$PORT/viewer?token=$TOKEN"
   echo "Analisa gerakan dari HP lain (Tailscale): http://$TS_IP:$PORT/analisa?token=$TOKEN"

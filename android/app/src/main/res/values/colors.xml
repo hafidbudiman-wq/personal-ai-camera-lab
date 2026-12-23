@@ -1,0 +1,13 @@
+<resources>
+    <color name="bg">#0D1113</color>
+    <color name="surface">#181E21</color>
+    <color name="text">#EEF3F4</color>
+    <color name="muted">#94A2A8</color>
+    <color name="accent">#3ECF8E</color>
+    <color name="on_accent">#06231A</color>
+    <color name="badge">#1D3A30</color>
+    <color name="warn">#F5B94A</color>
+    <color name="danger">#FF8A80</color>
+    <color name="scrim">#B3000000</color>
+    <color name="ripple">#33FFFFFF</color>
+</resources>

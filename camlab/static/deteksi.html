@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CamLab · Deteksi Benda</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <h1>📦 CamLab · Deteksi Benda</h1>
+  <span id="device" class="muted"></span>
+  <span id="conn" class="muted">menyiapkan…</span>
+  <nav><a href="/viewer">🛰️ Viewer</a> <a href="/analisa">🏋️ Analisa gerakan</a></nav>
+</header>
+<main>
+  <section>
+    <div class="media">
+      <div id="banner" class="banner"></div>
+      <canvas id="view" class="frame"></canvas>
+      <div class="hud"><div id="h-reps" class="hud-reps">0</div><div class="hud-sub">benda</div></div>
+    </div>
+    <div id="feedback" class="feedback muted">Memuat model…</div>
+  </section>
+  <section class="card">
+    <div class="controls">
+      <label>Cari
+        <select id="filter">
+          <option value="all">Semua benda</option>
+          <option value="person">Orang saja</option>
+          <option value="vehicle">Kendaraan</option>
+          <option value="animal">Hewan</option>
+        </select>
+      </label>
+      <label>Keyakinan minimal
+        <select id="score">
+          <option value="0.3">30% (lebih banyak)</option>
+          <option value="0.45" selected>45%</option>
+          <option value="0.6">60% (lebih yakin)</option>
+        </select>
+      </label>
+      <button id="voice">🔊 Suara: OFF</button>
+    </div>
+    <h3>Terlihat sekarang</h3>
+    <ul id="found" class="sets"></ul>
+    <table>
+      <tr><td>FPS deteksi</td><td id="a-fps">-</td></tr>
+      <tr><td>Waktu deteksi</td><td id="a-ms">-</td></tr>
+      <tr><td>Umur frame dari kamera</td><td id="a-age">-</td></tr>
+      <tr><td>Mesin AI</td><td id="a-engine">memuat model…</td></tr>
+    </table>
+    <h3>Riwayat</h3>
+    <ul id="history" class="sets"></ul>
+    <p class="muted">Mengenali 80 jenis benda umum (orang, kendaraan, hewan, perabot, dll). AI jalan lokal di HP ini,
+      gratis, tanpa internet. Bisa salah tebak, jadi jangan dipakai sebagai satu-satunya alat keamanan.</p>
+  </section>
+</main>
+<script type="module" src="/static/deteksi.js"></script>
+</body>
+</html>

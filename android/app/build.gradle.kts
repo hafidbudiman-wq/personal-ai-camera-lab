@@ -12,8 +12,8 @@ abstract class CopyWebAssets : DefaultTask() {
     @get:Inject abstract val fs: FileSystemOperations
 
     @TaskAction fun run() {
-        val model = source.file("vendor/mediapipe/pose_landmarker_lite.task").get().asFile
-        check(model.exists()) { "Model AI belum ada. Jalankan dulu: bash bin/fetch-models.sh" }
+        val models = listOf("pose_landmarker_lite.task", "efficientdet_lite0.tflite")
+        check(models.all { source.file("vendor/mediapipe/$it").get().asFile.exists() }) { "Model AI belum ada. Jalankan dulu: bash bin/fetch-models.sh" }
         fs.sync {
             from(source) { exclude("camera.html", "camera.js", "ticker.js", "**/.version") }
             into(out.dir("web"))
@@ -37,8 +37,8 @@ android {
         applicationId = "id.camlab.camera"
         minSdk = 28
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.2.0"
+        versionCode = 2
+        versionName = "0.3.0"
     }
     signingConfigs {
         if (signing != null) create("camlab") {

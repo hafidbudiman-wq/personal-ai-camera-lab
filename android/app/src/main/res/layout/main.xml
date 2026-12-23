@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:fitsSystemWindows="true" android:scrollbars="none">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"
+        android:paddingStart="18dp" android:paddingTop="14dp" android:paddingEnd="18dp" android:paddingBottom="24dp">
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+            <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:fontFamily="sans-serif-medium"
+                android:text="CamLab" android:textColor="@color/text" android:textSize="26sp" />
+            <TextView android:id="@+id/tailscale" style="@style/Pill" android:background="@drawable/card" android:drawableStart="@drawable/dot" android:drawablePadding="8dp" />
+        </LinearLayout>
+
+        <FrameLayout android:id="@+id/preview_card" android:layout_width="match_parent" android:layout_height="340dp" android:layout_marginTop="14dp" android:background="@drawable/card">
+            <ImageView android:id="@+id/backdrop" android:layout_width="match_parent" android:layout_height="match_parent" android:alpha="0.45" android:importantForAccessibility="no" android:scaleType="centerCrop" />
+            <ImageView android:id="@+id/preview" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="Gambar kamera saat ini" android:scaleType="fitCenter" />
+            <LinearLayout android:id="@+id/off" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:orientation="vertical">
+                <ImageView style="@style/Icon" android:layout_width="52dp" android:layout_height="52dp" android:src="@drawable/ic_camera" android:tint="@color/muted" />
+                <TextView style="@style/Title" android:layout_marginTop="10dp" android:gravity="center" android:text="Kamera mati" />
+                <TextView style="@style/Sub" android:gravity="center" android:text="Tekan tombol di bawah untuk menyalakan" />
+            </LinearLayout>
+            <TextView android:id="@+id/live" style="@style/Pill" android:layout_margin="12dp" android:drawableStart="@drawable/dot" android:drawablePadding="8dp" />
+        </FrameLayout>
+
+        <TextView android:id="@+id/error" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:textColor="@color/warn" android:textSize="14sp" android:visibility="gone" />
+
+        <TextView android:id="@+id/start_stop" android:layout_width="match_parent" android:layout_height="56dp" android:layout_marginTop="14dp" android:background="@drawable/primary"
+            android:fontFamily="sans-serif-medium" android:gravity="center" android:textColor="@color/on_accent" android:textSize="17sp" />
+
+        <TextView style="@style/Section" android:text="Analisa di HP ini" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:baselineAligned="false">
+            <LinearLayout android:id="@+id/here_analisa" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+                android:layout_marginEnd="5dp" android:background="@drawable/card_tap" android:orientation="vertical" android:padding="16dp">
+                <FrameLayout android:layout_width="44dp" android:layout_height="44dp" android:background="@drawable/badge">
+                    <ImageView style="@style/Icon" android:layout_gravity="center" android:src="@drawable/ic_motion" />
+                </FrameLayout>
+                <TextView style="@style/Title" android:layout_marginTop="14dp" android:text="Analisa gerakan" />
+                <TextView style="@style/Sub" android:text="Hitung repetisi dan koreksi posisi" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/here_deteksi" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+                android:layout_marginStart="5dp" android:background="@drawable/card_tap" android:orientation="vertical" android:padding="16dp">
+                <FrameLayout android:layout_width="44dp" android:layout_height="44dp" android:background="@drawable/badge">
+                    <ImageView style="@style/Icon" android:layout_gravity="center" android:src="@drawable/ic_objects" />
+                </FrameLayout>
+                <TextView style="@style/Title" android:layout_marginTop="14dp" android:text="Deteksi benda" />
+                <TextView style="@style/Sub" android:text="Kenali orang, kendaraan, dan barang" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <TextView style="@style/Section" android:text="Buka dari HP lain" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:baselineAligned="false">
+            <LinearLayout android:id="@+id/qr_analisa" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                 android:background="@drawable/card_tap" android:gravity="center" android:orientation="vertical"
+                android:paddingTop="14dp" android:paddingBottom="14dp">
+                <ImageView style="@style/Icon" android:src="@drawable/ic_motion" />
+                <TextView style="@style/Title" android:layout_marginTop="6dp" android:gravity="center" android:text="Gerakan" android:textSize="14sp" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/qr_deteksi" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                android:layout_marginStart="10dp" android:layout_marginEnd="10dp" android:background="@drawable/card_tap" android:gravity="center" android:orientation="vertical"
+                android:paddingTop="14dp" android:paddingBottom="14dp">
+                <ImageView style="@style/Icon" android:src="@drawable/ic_objects" />
+                <TextView style="@style/Title" android:layout_marginTop="6dp" android:gravity="center" android:text="Benda" android:textSize="14sp" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/qr_viewer" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                 android:background="@drawable/card_tap" android:gravity="center" android:orientation="vertical"
+                android:paddingTop="14dp" android:paddingBottom="14dp">
+                <ImageView style="@style/Icon" android:src="@drawable/ic_viewer" />
+                <TextView style="@style/Title" android:layout_marginTop="6dp" android:gravity="center" android:text="Lihat saja" android:textSize="14sp" />
+            </LinearLayout>
+        </LinearLayout>
+        <TextView style="@style/Sub" android:layout_marginTop="8dp" android:text="Menampilkan QR untuk di-scan. HP lain harus Tailscale Connected." />
+
+        <TextView style="@style/Section" android:text="Kesehatan kamera" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/card" android:orientation="vertical"
+            android:paddingStart="16dp" android:paddingTop="7dp" android:paddingEnd="16dp" android:paddingBottom="7dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="9dp" android:paddingBottom="9dp">
+                <TextView style="@style/Sub" android:layout_width="0dp" android:layout_marginTop="0dp" android:layout_weight="1" android:text="Putus" android:textSize="14sp" />
+                <TextView android:id="@+id/stat_gaps" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/text" android:textSize="14sp" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="9dp" android:paddingBottom="9dp">
+                <TextView style="@style/Sub" android:layout_width="0dp" android:layout_marginTop="0dp" android:layout_weight="1" android:text="Jeda terlama" android:textSize="14sp" />
+                <TextView android:id="@+id/stat_longest" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/text" android:textSize="14sp" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="9dp" android:paddingBottom="9dp">
+                <TextView style="@style/Sub" android:layout_width="0dp" android:layout_marginTop="0dp" android:layout_weight="1" android:text="Tes layar mati" android:textSize="14sp" />
+                <TextView android:id="@+id/stat_off" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/text" android:textSize="14sp" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="9dp" android:paddingBottom="9dp">
+                <TextView style="@style/Sub" android:layout_width="0dp" android:layout_marginTop="0dp" android:layout_weight="1" android:text="Jeda saat layar mati" android:textSize="14sp" />
+                <TextView android:id="@+id/stat_off_gap" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/text" android:textSize="14sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <TextView style="@style/Section" android:text="Pengaturan" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/card" android:orientation="vertical" android:padding="4dp">
+            <LinearLayout android:id="@+id/lens" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/row_tap"
+                android:gravity="center_vertical" android:minHeight="56dp" android:paddingStart="12dp" android:paddingEnd="8dp">
+                <ImageView style="@style/Icon" android:src="@drawable/ic_flip" />
+                <TextView style="@style/Title" android:layout_width="0dp" android:layout_marginStart="14dp" android:layout_weight="1" android:fontFamily="sans-serif" android:text="Kamera" />
+                <TextView android:id="@+id/lens_value" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/muted" android:textSize="14sp" />
+                <ImageView style="@style/Icon" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginStart="4dp" android:src="@drawable/ic_chevron" android:tint="@color/muted" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/orientation" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/row_tap"
+                android:gravity="center_vertical" android:minHeight="56dp" android:paddingStart="12dp" android:paddingEnd="8dp">
+                <ImageView style="@style/Icon" android:src="@drawable/ic_phone" />
+                <TextView style="@style/Title" android:layout_width="0dp" android:layout_marginStart="14dp" android:layout_weight="1" android:fontFamily="sans-serif" android:text="Posisi HP" />
+                <TextView android:id="@+id/orientation_value" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/muted" android:textSize="14sp" />
+                <ImageView style="@style/Icon" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginStart="4dp" android:src="@drawable/ic_chevron" android:tint="@color/muted" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/battery" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/row_tap"
+                android:gravity="center_vertical" android:minHeight="56dp" android:paddingStart="12dp" android:paddingEnd="8dp">
+                <ImageView style="@style/Icon" android:src="@drawable/ic_battery" />
+                <TextView style="@style/Title" android:layout_width="0dp" android:layout_marginStart="14dp" android:layout_weight="1" android:fontFamily="sans-serif" android:text="Jalan terus" />
+                <TextView android:id="@+id/battery_value" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/muted" android:textSize="14sp" />
+                <ImageView style="@style/Icon" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginStart="4dp" android:src="@drawable/ic_chevron" android:tint="@color/muted" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/token" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/row_tap"
+                android:gravity="center_vertical" android:minHeight="56dp" android:paddingStart="12dp" android:paddingEnd="8dp">
+                <ImageView style="@style/Icon" android:src="@drawable/ic_key" />
+                <TextView style="@style/Title" android:layout_width="0dp" android:layout_marginStart="14dp" android:layout_weight="1" android:fontFamily="sans-serif" android:text="Ganti token" />
+                <TextView android:id="@+id/token_value" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/muted" android:textSize="14sp" />
+                <ImageView style="@style/Icon" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginStart="4dp" android:src="@drawable/ic_chevron" android:tint="@color/muted" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <TextView android:id="@+id/version" style="@style/Sub" android:layout_marginTop="20dp" android:gravity="center" />
+    </LinearLayout>
+</ScrollView>

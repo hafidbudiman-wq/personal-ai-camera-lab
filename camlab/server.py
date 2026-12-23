@@ -365,6 +365,7 @@ class Handler(BaseHTTPRequestHandler):
             ("GET", "/viewer"): self.r_viewer,
             ("GET", "/camera"): self.r_camera,
             ("GET", "/analisa"): self.r_analisa,
+            ("GET", "/deteksi"): self.r_deteksi,
             ("POST", "/api/frame"): self.r_post_frame,
             ("GET", "/api/frame"): self.r_get_frame,
             ("GET", "/api/status"): self.r_status,
@@ -391,6 +392,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def r_analisa(self, query):
         self.r_static("analisa.html")
+
+    def r_deteksi(self, query):
+        self.r_static("deteksi.html")
 
     def r_static(self, name):
         target = (STATIC_DIR / name).resolve()

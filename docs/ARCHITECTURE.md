@@ -1,4 +1,4 @@
-# Arsitektur CamLab V0.1
+# Arsitektur CamLab (V0.1 Termux + V0.3 APK)
 
 HP kamera jadi server sendiri. Gambar cuma bisa keluar lewat **127.0.0.1** (HP itu sendiri) dan **Tailscale**, dan semua akses wajib **token**.
 
@@ -11,6 +11,7 @@ Isi:
 6. [Log & data](#6-log--data)
 7. [Instal ke banyak HP & tombol home screen](#7-instal-ke-banyak-hp--tombol-home-screen)
 8. [Batasan & langkah berikutnya](#8-batasan--langkah-berikutnya)
+9. [APK: tiap HP kamera bisa analisa sendiri](#9-apk-tiap-hp-kamera-bisa-analisa-sendiri)
 
 > Diagram di bawah memakai Mermaid, langsung tampil sebagai gambar di GitHub.
 
@@ -201,11 +202,45 @@ flowchart LR
 
 - Kamera Chrome berhenti saat background / layar mati (terbukti di A54). Arsitektur A = prototipe.
 - Setelah reboot, server bisa auto-start (Termux:Boot), tapi halaman kamera tetap harus dibuka (tombol *CamLab Kamera*).
-- Rekaman video & deteksi objek belum ada (V0.3, V0.5).
+- Rekaman video belum ada (V0.5).
+- Termografi (ukur suhu) tidak bisa dengan kamera HP biasa; butuh sensor panas terpisah.
 
 | Versi | Rencana |
 |---|---|
 | V0.2 | APK native (Kotlin, CameraX, foreground service) supaya kamera tetap jalan saat layar mati |
-| V0.3–V0.4 | AI lokal CPU, lalu GPU; eksplor NPU |
+| V0.3 (prototipe) | Deteksi benda + analisa langsung di HP kamera, lihat [bagian 9](#9-apk-tiap-hp-kamera-bisa-analisa-sendiri) |
+| V0.4 | Optimasi GPU; eksplor NPU |
 | V0.5 | Rekaman & deteksi event |
 | V2.0 | **Edge AI Robotics**: A72 jadi "mata" robot. A72 = kamera + AI + keputusan; roda dikontrol ESP32/Arduino + driver motor lewat USB-OTG serial atau Bluetooth; wajib tombol darurat + berhenti otomatis kalau sinyal putus |
+
+---
+
+## 9. APK: tiap HP kamera bisa analisa sendiri
+
+Di APK, kamera + server jalan di *foreground service* (port **8090**). Halaman AI yang sama bisa dibuka di **HP kamera itu sendiri** atau di **HP lain**. AI selalu jalan di HP yang membuka halamannya.
+
+```mermaid
+flowchart LR
+  subgraph CAM["📱 HP kamera mana saja (APK CamLab)"]
+    direction TB
+    X["CameraX<br/>foreground service"] --> S["Server APK :8090<br/>frame terbaru + file model"]
+    S == "127.0.0.1" ==> W["Layar AI di HP ini<br/>Analisa · Deteksi benda"]
+  end
+  subgraph LAIN["📱💻 HP lain (Chrome, scan QR)"]
+    A["🏋️ /analisa"]
+    D["📦 /deteksi"]
+    V["🛰️ /viewer"]
+  end
+  S == "Tailscale + token" ==> A
+  S == "Tailscale + token" ==> D
+  S == "Tailscale + token" ==> V
+```
+
+| Halaman | Model (lokal, gratis) | Hasil |
+|---|---|---|
+| `/analisa` | MediaPipe Pose Landmarker lite | repetisi + koreksi form ([bagian 5](#5-analisa-gerakan-bodyweight)) |
+| `/deteksi` | EfficientDet-Lite0 int8 (320×320, CPU) | kotak + nama + jumlah, 80 jenis benda umum |
+
+Benda dicatat **muncul** setelah terlihat di 3 frame berturut-turut, dan **hilang** setelah 3 detik tidak terlihat, supaya hasil yang berkedip tidak membanjiri log (`client_detect_on` / `client_detect_off`).
+
+Layar AI di HP kamera butuh layar menyala. Dengan layar mati, kamera + server tetap jalan, dan analisanya dilakukan dari HP lain.

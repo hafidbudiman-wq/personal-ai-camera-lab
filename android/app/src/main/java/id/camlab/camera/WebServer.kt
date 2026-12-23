@@ -163,7 +163,7 @@ class WebServer(
         if (r.method != "GET" && r.method != "HEAD") { text(405, "405\n"); return true }
         when (r.path) {
             "/" -> text(302, "", extra = mapOf("Location" to "/viewer"))
-            "/viewer", "/analisa" -> static(r, out, r.path.drop(1) + ".html")
+            "/viewer", "/analisa", "/deteksi" -> static(r, out, r.path.drop(1) + ".html")
             "/api/status" -> json(statusJson())
             "/api/events" -> json(eventsJson())
             "/api/frame" -> frame(r, out)

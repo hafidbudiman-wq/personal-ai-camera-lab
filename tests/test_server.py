@@ -120,6 +120,11 @@ class ServerTest(unittest.TestCase):
         self.assertIn("'wasm-unsafe-eval'", r.getheader("Content-Security-Policy"))
         r, _ = self.req("GET", "/static/exercises.js")
         self.assertTrue(r.getheader("Content-Type").startswith("text/javascript"))
+        r, data = self.req("GET", "/deteksi")
+        self.assertEqual(r.status, 200)
+        self.assertIn(b"deteksi.js", data)
+        r, _ = self.req("GET", "/deteksi", auth=False)
+        self.assertEqual(r.status, 401)
         r, _ = self.req("GET", "/analisa", auth=False)
         self.assertEqual(r.status, 401)
 

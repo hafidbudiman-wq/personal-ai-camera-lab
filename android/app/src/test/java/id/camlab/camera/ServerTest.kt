@@ -38,7 +38,7 @@ class ServerTest {
         }
 
     @Test fun refusesWithoutToken() {
-        for (p in listOf("/", "/viewer", "/analisa", "/api/frame", "/api/status", "/static/style.css")) assertEquals(401, get(p, false).responseCode)
+        for (p in listOf("/", "/viewer", "/analisa", "/deteksi", "/api/frame", "/api/status", "/static/style.css")) assertEquals(401, get(p, false).responseCode)
         assertEquals(401, get("/viewer?token=wrong", false).responseCode)
         assertTrue("auth_rejected" in events)
     }
@@ -69,6 +69,7 @@ class ServerTest {
     }
 
     @Test fun staticFilesTypesAndTraversal() {
+        assertEquals(200, get("/deteksi").responseCode)
         assertTrue(get("/static/exercises.js").contentType.startsWith("text/javascript"))
         assertEquals(404, get("/static/../server.py").responseCode)
         assertEquals(404, get("/static/%2e%2e/server.py").responseCode)
