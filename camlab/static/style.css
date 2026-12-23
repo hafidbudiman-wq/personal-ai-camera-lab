@@ -49,3 +49,9 @@ nav { margin-left:auto; } nav a { color:#8ab4f8; text-decoration:none; font-weig
 .embed .controls select, .embed .controls button { width:100%; height:44px; margin:0; padding:0 12px; font-size:15px; border:0; border-radius:14px; background:#181e21; color:#eef3f4; }
 .embed .controls button.primary { background:#1d3a30; color:#3ecf8e; }
 .embed .hud { padding:4px 12px; } .embed .hud-reps { font-size:30px; }
+/* Rekam di Viewer */
+#rec-card { margin:12px 0; }
+#player { width:100%; max-height:55vh; margin-top:10px; border-radius:10px; background:#000; }
+#player[hidden], #rec-card[hidden] { display:none; }
+#rec-list { padding:0; list-style:none; } #rec-list li { padding:8px 0; border-bottom:1px solid #2a2e33; } #rec-list a { color:#8ab4f8; }
+button.recording { background:#4a1f1d; border-color:#4a1f1d; color:#ff8a80; }

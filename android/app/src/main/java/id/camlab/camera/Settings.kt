@@ -13,6 +13,10 @@ object Settings {
     fun front(c: Context) = prefs(c).getBoolean("front", false)
     fun setFront(c: Context, v: Boolean) = prefs(c).edit().putBoolean("front", v).apply()
 
+    /** Record sound with the video (also needs the microphone permission). */
+    fun sound(c: Context) = prefs(c).getBoolean("sound", true)
+    fun setSound(c: Context, v: Boolean) = prefs(c).edit().putBoolean("sound", v).apply()
+
     /** Surface.ROTATION_*: how the phone stands. The service has no screen to read this from while it is off. */
     fun rotation(c: Context) = prefs(c).getInt("rotation", Surface.ROTATION_0)
     fun setRotation(c: Context, v: Int) = prefs(c).edit().putInt("rotation", v).apply()

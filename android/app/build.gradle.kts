@@ -37,8 +37,8 @@ android {
         applicationId = "id.camlab.camera"
         minSdk = 28
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.3.1"
+        versionCode = 4
+        versionName = "0.4.0"
     }
     signingConfigs {
         if (signing != null) create("camlab") {

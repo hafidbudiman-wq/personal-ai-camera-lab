@@ -3,6 +3,7 @@ package id.camlab.camera
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
@@ -16,8 +17,10 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import android.text.format.Formatter
 import android.view.Surface
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Button
@@ -26,6 +29,8 @@ import android.widget.TextView
 import android.widget.Toast
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 import kotlin.concurrent.thread
 
@@ -35,6 +40,7 @@ class MainActivity : Activity() {
     private lateinit var ai: AiView
     private var page: String? = null // "analisa", "deteksi", or null for the plain camera
     private var openWhenReady = false
+    private var shownRecordings = -1
     private var update: Update.Info? = null
     private var updateBusy = false
     private var checkedAt = 0L
@@ -47,6 +53,12 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.preview_card).clipToOutline = true
         text(R.id.version).text = "Versi ${BuildConfig.VERSION_NAME}"
         tap(R.id.start_stop) { if (CameraService.instance == null) begin() else { select(null); CameraService.stop(this) } }
+        tap(R.id.record) { record() }
+        tap(R.id.sound) {
+            if (Settings.sound(this) && micGranted()) Settings.setSound(this, false)
+            else { Settings.setSound(this, true); if (!micGranted()) requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), ASK_MIC) }
+            labels()
+        }
         tap(R.id.tab_camera) { select(null) }
         tap(R.id.tab_analisa) { select("analisa") }
         tap(R.id.tab_deteksi) { select("deteksi") }
@@ -78,7 +90,7 @@ class MainActivity : Activity() {
         }
     }
 
-    override fun onResume() { super.onResume(); labels(); ai.resume(); ui.post(refresh); checkUpdate(manual = false) }
+    override fun onResume() { super.onResume(); shownRecordings = -1; labels(); ai.resume(); ui.post(refresh); checkUpdate(manual = false) }
     override fun onPause() { ui.removeCallbacks(refresh); ai.pause(); super.onPause() }
     override fun onDestroy() { ai.destroy(); super.onDestroy() }
 
@@ -105,6 +117,14 @@ class MainActivity : Activity() {
     }
 
 
+    private fun micGranted() = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
+    private fun record() {
+        val r = CameraService.instance?.recorder ?: return
+        if (!r.wanted && Settings.sound(this) && !micGranted()) requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), ASK_MIC_AND_RECORD)
+        else r.set(!r.wanted)
+    }
+
     private fun begin() {
         val want = mutableListOf(Manifest.permission.CAMERA)
         if (Build.VERSION.SDK_INT >= 33) want += Manifest.permission.POST_NOTIFICATIONS
@@ -113,6 +133,16 @@ class MainActivity : Activity() {
     }
 
     override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
+        if (code == ASK_MIC || code == ASK_MIC_AND_RECORD) {
+            if (micGranted()) { if (CameraService.instance != null) CameraService.start(this) } // restart the service type with the microphone
+            else {
+                Settings.setSound(this, false)
+                toast("Izin mikrofon ditolak, jadi rekaman tanpa suara. Bisa diubah di Pengaturan → Suara rekaman.")
+            }
+            labels()
+            if (code == ASK_MIC_AND_RECORD) ui.postDelayed({ CameraService.instance?.recorder?.set(true) }, 700)
+            return
+        }
         // Notifications are optional; the camera is not.
         if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) CameraService.start(this)
         else { select(null); toast("Izin kamera wajib. Buka Settings → Apps → CamLab → Permissions → Camera.") }
@@ -125,6 +155,7 @@ class MainActivity : Activity() {
         text(R.id.orientation_value).text = when (Settings.rotation(this)) {
             Surface.ROTATION_90 -> "Tidur, miring kiri"; Surface.ROTATION_270 -> "Tidur, miring kanan"; else -> "Berdiri"
         }
+        text(R.id.sound_value).text = if (Settings.sound(this) && micGranted()) "Nyala" else "Mati"
         text(R.id.battery_value).text = if (batteryAllowed()) "Diizinkan" else "Belum diizinkan"
     }
 
@@ -132,13 +163,21 @@ class MainActivity : Activity() {
         val s = CameraService.instance
         val on = s != null
         text(R.id.start_stop).apply {
-            text = if (on) "Hentikan kamera" else "Nyalakan kamera"
+            text = if (on) "Matikan" else "Nyalakan kamera"
             setTextColor(getColor(if (on) R.color.danger else R.color.on_accent))
             if (tag != on) { tag = on; setBackgroundResource(if (on) R.drawable.card_tap else R.drawable.primary) }
         }
+        val rec = s?.recorder
+        findViewById<View>(R.id.record).run {
+            visibility = if (on) View.VISIBLE else View.GONE
+            isSelected = rec?.wanted == true
+        }
+        text(R.id.record_text).text = if (rec?.wanted == true) "Stop · ${rec.seconds / 60}:%02d".format(rec.seconds % 60) else "Rekam"
+        showRecordings(rec?.finished ?: 0)
         findViewById<View>(R.id.off).visibility = if (on) View.GONE else View.VISIBLE
         text(R.id.live).visibility = if (on) View.VISIBLE else View.GONE
-        text(R.id.error).apply { text = s?.error; visibility = if (s?.error == null) View.GONE else View.VISIBLE }
+        val problem = s?.error ?: rec?.error
+        text(R.id.error).apply { text = problem; visibility = if (problem == null) View.GONE else View.VISIBLE }
         status(R.id.tailscale, when { !on -> "Mati"; s?.tailscaleIp != null -> "Tailscale siap"; else -> "Tailscale belum Connected" },
             when { !on -> R.color.muted; s?.tailscaleIp != null -> R.color.accent; else -> R.color.warn })
         val x = s?.frames
@@ -161,6 +200,41 @@ class MainActivity : Activity() {
             shownSeq = f.seq
             showFrame(BitmapFactory.decodeByteArray(f.jpeg, 0, f.jpeg.size, BitmapFactory.Options().apply { inSampleSize = 2 }))
         }
+    }
+
+    /** Reloads the list when the screen opens and whenever a file is finished. */
+    private fun showRecordings(finished: Int) {
+        if (finished == shownRecordings) return
+        shownRecordings = finished
+        val app = applicationContext
+        thread {
+            val items = runCatching { Recordings.list(app, 5) }.getOrDefault(emptyList())
+            ui.post {
+                if (isDestroyed) return@post
+                val box = findViewById<ViewGroup>(R.id.recordings)
+                box.removeAllViews()
+                box.visibility = if (items.isEmpty()) View.GONE else View.VISIBLE
+                text(R.id.recordings_note).text = when {
+                    items.isEmpty() -> "Belum ada rekaman. Nyalakan kamera, lalu tekan Rekam."
+                    items[0].uri != null -> "Semua video ada di Galeri, folder CamLab."
+                    else -> "Tonton lewat Lihat saja di HP lain."
+                }
+                for (item in items) {
+                    val row = layoutInflater.inflate(R.layout.recording, box, false)
+                    row.findViewById<TextView>(R.id.time).text = SimpleDateFormat("d MMM, HH.mm", Locale.forLanguageTag("id-ID")).format(Date(item.timeMs))
+                    row.findViewById<TextView>(R.id.size).text = listOfNotNull(
+                        item.durationMs.takeIf { it > 0 }?.let { "${it / 60000}:%02d".format(it / 1000 % 60) }, Formatter.formatShortFileSize(this, item.size)).joinToString(" · ")
+                    row.setOnClickListener { play(item) }
+                    box.addView(row)
+                }
+            }
+        }
+    }
+
+    private fun play(item: Recordings.Item) {
+        val uri = item.uri ?: return toast("Tonton lewat Lihat saja di HP lain.")
+        try { startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "video/mp4").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
+        catch (e: ActivityNotFoundException) { toast("Tidak ada aplikasi pemutar video. Buka lewat Galeri.") }
     }
 
     private fun status(id: Int, label: String, color: Int) = text(id).run {
@@ -260,4 +334,9 @@ class MainActivity : Activity() {
     }
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
+
+    private companion object {
+        const val ASK_MIC = 2
+        const val ASK_MIC_AND_RECORD = 3
+    }
 }

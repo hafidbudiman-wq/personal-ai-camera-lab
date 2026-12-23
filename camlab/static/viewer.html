@@ -19,6 +19,12 @@
       <div id="banner" class="banner"></div>
       <img id="frame" alt="Belum ada frame. Buka halaman kamera di HP kamera.">
     </div>
+    <div id="rec-card" class="card" hidden>
+      <div class="controls"><button id="rec">● Rekam</button> <span id="rec-info" class="muted"></span></div>
+      <video id="player" controls playsinline hidden></video>
+      <ul id="rec-list" class="sets"></ul>
+      <p class="muted">Video disimpan di HP kamera dan dibagi per 10 menit.</p>
+    </div>
     <table class="card">
       <tr><td>Umur frame (sekarang)</td><td id="v-age" class="big">-</td></tr>
       <tr><td>Seq kamera / seq server</td><td id="v-seq">-</td></tr>

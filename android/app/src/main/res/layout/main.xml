@@ -51,8 +51,14 @@
 
         <TextView android:id="@+id/error" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:textColor="@color/warn" android:textSize="14sp" android:visibility="gone" />
 
-        <TextView android:id="@+id/start_stop" android:layout_width="match_parent" android:layout_height="56dp" android:layout_marginTop="14dp" android:background="@drawable/primary"
-            android:fontFamily="sans-serif-medium" android:gravity="center" android:textColor="@color/on_accent" android:textSize="17sp" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="56dp" android:layout_marginTop="14dp" android:baselineAligned="false">
+            <LinearLayout android:id="@+id/record" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginEnd="10dp" android:layout_weight="1" android:background="@drawable/record" android:gravity="center" android:visibility="gone">
+                <TextView android:id="@+id/record_text" android:layout_width="wrap_content" android:layout_height="wrap_content" android:drawableStart="@drawable/dot" android:drawablePadding="10dp" android:drawableTint="@color/danger"
+                    android:fontFamily="sans-serif-medium" android:gravity="center" android:textColor="@color/text" android:textSize="17sp" />
+            </LinearLayout>
+            <TextView android:id="@+id/start_stop" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/primary"
+                android:fontFamily="sans-serif-medium" android:gravity="center" android:textColor="@color/on_accent" android:textSize="17sp" />
+        </LinearLayout>
 
         <TextView style="@style/Section" android:text="Buka dari HP lain" />
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:baselineAligned="false">
@@ -76,6 +82,10 @@
             </LinearLayout>
         </LinearLayout>
         <TextView style="@style/Sub" android:layout_marginTop="8dp" android:text="Menampilkan QR untuk di-scan. HP lain harus Tailscale Connected." />
+
+        <TextView style="@style/Section" android:text="Rekaman" />
+        <LinearLayout android:id="@+id/recordings" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/card" android:orientation="vertical" android:padding="4dp" />
+        <TextView android:id="@+id/recordings_note" style="@style/Sub" android:layout_marginTop="8dp" />
 
         <TextView style="@style/Section" android:text="Kesehatan kamera" />
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/card" android:orientation="vertical"
@@ -112,6 +122,13 @@
                 <ImageView style="@style/Icon" android:src="@drawable/ic_phone" />
                 <TextView style="@style/Title" android:layout_width="0dp" android:layout_marginStart="14dp" android:layout_weight="1" android:fontFamily="sans-serif" android:text="Posisi HP" />
                 <TextView android:id="@+id/orientation_value" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/muted" android:textSize="14sp" />
+                <ImageView style="@style/Icon" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginStart="4dp" android:src="@drawable/ic_chevron" android:tint="@color/muted" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/sound" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/row_tap"
+                android:gravity="center_vertical" android:minHeight="56dp" android:paddingStart="12dp" android:paddingEnd="8dp">
+                <ImageView style="@style/Icon" android:src="@drawable/ic_mic" />
+                <TextView style="@style/Title" android:layout_width="0dp" android:layout_marginStart="14dp" android:layout_weight="1" android:fontFamily="sans-serif" android:text="Suara rekaman" />
+                <TextView android:id="@+id/sound_value" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/muted" android:textSize="14sp" />
                 <ImageView style="@style/Icon" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginStart="4dp" android:src="@drawable/ic_chevron" android:tint="@color/muted" />
             </LinearLayout>
             <LinearLayout android:id="@+id/battery" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/row_tap"

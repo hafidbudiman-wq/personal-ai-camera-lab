@@ -14,6 +14,8 @@ Tes layar mati: tekan Nyalakan kamera, matikan layar 10 menit, buka lagi. Aplika
 
 Update: aplikasi mengecek `version.json` di branch `apk` saat dibuka (paling sering tiap 30 menit), atau lewat *Pengaturan → Cek update*. Kalau ada versi baru muncul kartu **Update**: APK diunduh, dicek SHA-256-nya, lalu Android minta konfirmasi pasang. Android hanya menerima APK dengan kunci yang sama. Kamera berhenti saat update, jadi harus dinyalakan lagi.
 
+Rekam: tekan **Rekam** di aplikasi atau di Viewer. Video masuk Galeri (`Movies/CamLab`), dibagi per 10 menit, ±700 MB per jam. Suara bisa dimatikan di *Pengaturan → Suara rekaman*.
+
 ## Build
 
 Butuh JDK 17+, Gradle 8.14, dan Android SDK 35 (`android/local.properties` berisi `sdk.dir=...`).

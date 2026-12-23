@@ -53,6 +53,42 @@ function tickAge() {
   else banner("");
 }
 
+// Rekam: hanya ada di APK (status membawa "recording").
+let recording = false, recFinished = -1;
+function clock(s) { return `${Math.floor(s / 60)}:${pad(s % 60)}`; }
+
+async function showRecording(r) {
+  $("rec-card").hidden = !r;
+  if (!r) return;
+  recording = r.on;
+  $("rec").textContent = r.on ? "■ Stop rekam" : "● Rekam";
+  $("rec").className = r.on ? "recording" : "";
+  setText("rec-info", r.on ? `merekam ${clock(r.seconds)}` : r.error || "", r.on || r.error ? "bad" : "muted");
+  if (r.finished === recFinished) return;
+  const { recordings } = await (await fetch("/api/recordings", { cache: "no-store" })).json();
+  recFinished = r.finished;
+  $("rec-list").replaceChildren(...recordings.map((v) => {
+    const li = document.createElement("li"), play = document.createElement("a"), save = document.createElement("a");
+    const when = new Date(v.time_ms).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    play.href = save.href = `/rec/${v.id}.mp4`;
+    play.textContent = `▶ ${when}`;
+    play.addEventListener("click", (e) => { e.preventDefault(); $("player").hidden = false; $("player").src = play.href; $("player").play().catch(() => {}); });
+    save.textContent = "simpan";
+    save.download = v.name;
+    li.append(play, ` · ${v.duration_ms ? clock(Math.round(v.duration_ms / 1000)) + " · " : ""}${(v.size / 1e6).toFixed(1)} MB · `, save);
+    return li;
+  }));
+}
+
+$("rec").addEventListener("click", async () => {
+  $("rec").disabled = true;
+  try {
+    await fetch("/api/record", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on: !recording }) });
+    await showRecording((await (await fetch("/api/status", { cache: "no-store" })).json()).recording);
+  } catch (err) { setText("rec-info", "gagal, coba lagi", "bad"); }
+  $("rec").disabled = false;
+});
+
 async function statusLoop() {
   for (;;) {
     try {
@@ -71,6 +107,7 @@ async function statusLoop() {
       setText("st-cpu", `${s.server_cpu_percent ?? "n/a"}% / ${s.loadavg_1m ?? "n/a"}`);
       setText("st-up", dur(st.uptime_s));
       setText("st-listen", st.listen.map((ip) => `${ip}:${st.port}`).join(", "));
+      await showRecording(st.recording);
       const ev = await (await fetch("/api/events", { cache: "no-store" })).json();
       const ul = $("events");
       ul.textContent = "";

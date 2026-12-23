@@ -202,7 +202,6 @@ flowchart LR
 
 - Kamera Chrome berhenti saat background / layar mati (terbukti di A54). Arsitektur A = prototipe.
 - Setelah reboot, server bisa auto-start (Termux:Boot), tapi halaman kamera tetap harus dibuka (tombol *CamLab Kamera*).
-- Rekaman video belum ada (V0.5).
 - Termografi (ukur suhu) tidak bisa dengan kamera HP biasa; butuh sensor panas terpisah.
 
 | Versi | Rencana |
@@ -252,4 +251,17 @@ flowchart LR
   G["GitHub branch apk<br/>version.json + CamLab.apk"] --> C{"versi lebih baru?"}
   C -- "tidak" --> N["Sudah terbaru"]
   C -- "ya" --> U["Tombol Update"] --> H["Unduh + cek SHA-256"] --> I["Android cek tanda tangan<br/>dan minta konfirmasi"]
+```
+
+**Rekam:** frame yang sama dengan yang dilihat viewer (10 FPS, ada jam di gambar) di-encode ke MP4 H.264 + suara AAC, lalu disimpan di Galeri HP kamera (`Movies/CamLab`). File dibagi per 10 menit, dan berhenti sendiri kalau memori HP tersisa < 1 GB. Perkiraan ±700 MB per jam. Bisa dinyalakan dari aplikasi atau dari `/viewer`.
+
+```mermaid
+flowchart LR
+  F["Frame 10 FPS"] --> E["Encoder H.264"]
+  M["Mikrofon<br/>(bisa dimatikan)"] --> A["Encoder AAC"]
+  E --> W["MP4 per 10 menit"]
+  A --> W
+  W --> G["Galeri HP kamera"]
+  G -- "Tailscale + token" --> V["Viewer: tonton / simpan"]
+  V -- "tombol Rekam / Stop" --> E
 ```

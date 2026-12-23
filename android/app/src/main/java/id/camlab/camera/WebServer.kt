@@ -27,7 +27,15 @@ class WebServer(
     private val eventsJson: () -> String,
     private val clientEvent: (String, String) -> Unit,
     private val event: (String, String) -> Unit,
+    private val videos: Videos? = null,
 ) {
+    interface Videos {
+        fun set(on: Boolean): Boolean
+        fun listJson(): String
+        /** The open file and its length, or null when there is no such recording. */
+        fun open(id: String): Pair<InputStream, Long>?
+    }
+
     private val servers = ConcurrentHashMap<InetAddress, ServerSocket>()
     private val clients = ConcurrentHashMap.newKeySet<Socket>()
     private val pool = ThreadPoolExecutor(0, 32, 30, TimeUnit.SECONDS, SynchronousQueue())
@@ -154,6 +162,11 @@ class WebServer(
             return false
         }
         if (r.method == "POST") {
+            if (r.path == "/api/record" && videos != null) {
+                val on = try { org.json.JSONObject(String(r.body)).getBoolean("on") } catch (e: org.json.JSONException) { text(400, "JSON tidak valid\n"); return true }
+                json("{\"ok\":${videos.set(on)}}")
+                return true
+            }
             if (r.path != "/api/client-event") { text(404, "404\n"); return true }
             val o = try { org.json.JSONObject(String(r.body)) } catch (e: org.json.JSONException) { text(400, "JSON tidak valid\n"); return true }
             clientEvent("client_" + o.optString("kind", "client").take(40), o.optString("detail").take(300))
@@ -167,7 +180,8 @@ class WebServer(
             "/api/status" -> json(statusJson())
             "/api/events" -> json(eventsJson())
             "/api/frame" -> frame(r, out)
-            else -> if (r.path.startsWith("/static/")) static(r, out, r.path.substring(8)) else text(404, "404\n")
+            "/api/recordings" -> json(videos?.listJson() ?: "{\"recordings\":[]}")
+            else -> if (r.path.startsWith("/rec/")) video(r, out, r.path.substring(5).removeSuffix(".mp4")) else if (r.path.startsWith("/static/")) static(r, out, r.path.substring(8)) else text(404, "404\n")
         }
         return true
     }
@@ -180,6 +194,31 @@ class WebServer(
             "X-Server-Seq" to "${f.seq}", "X-Client-Seq" to "${f.seq}", "X-Client-Ts" to "${f.tsMs}",
             "X-Server-Ts" to "${f.tsMs}", "X-Age-Ms" to "${System.currentTimeMillis() - f.tsMs}",
             "X-Stalled" to "0", "X-Static" to if (f.static) "1" else "0"))
+    }
+
+    /** Supports one byte range, which browsers need to play and seek a video. */
+    private fun video(r: Request, out: OutputStream, id: String) {
+        val (input, size) = videos?.open(id) ?: return send(out, r.method, 404, "404\n".toByteArray())
+        input.use {
+            val range = r.headers["range"]?.let { h -> parseRange(h, size) ?: return send(out, r.method, 416, ByteArray(0), headers = mapOf("Content-Range" to "bytes */$size")) }
+            val from = range?.first ?: 0
+            var left = if (range != null) range.last - range.first + 1 else size
+            val h = StringBuilder("HTTP/1.1 ${if (range != null) "206 Partial Content" else "200 OK"}\r\nContent-Type: video/mp4\r\n")
+            h.append("Content-Length: $left\r\nAccept-Ranges: bytes\r\nCache-Control: private, no-store\r\n").append(SECURITY)
+            if (range != null) h.append("Content-Range: bytes ${range.first}-${range.last}/$size\r\n")
+            out.write(h.append("\r\n").toString().toByteArray(Charsets.ISO_8859_1))
+            if (r.method != "HEAD") {
+                var skip = from
+                while (skip > 0) { val n = it.skip(skip); if (n <= 0) throw java.io.EOFException(); skip -= n }
+                val buf = ByteArray(64 * 1024)
+                while (left > 0) {
+                    val n = it.read(buf, 0, minOf(left, buf.size.toLong()).toInt())
+                    if (n < 0) throw java.io.EOFException() // close the connection: fewer bytes than promised
+                    out.write(buf, 0, n); left -= n
+                }
+            }
+            out.flush()
+        }
     }
 
     private fun static(r: Request, out: OutputStream, name: String) {
@@ -206,9 +245,17 @@ class WebServer(
 
     companion object {
         const val COOKIE = "camlab_app"
+        fun parseRange(header: String, size: Long): LongRange? {
+            val m = Regex("bytes=(\\d*)-(\\d*)").matchEntire(header.trim()) ?: return null
+            val (a, b) = m.destructured
+            val first: Long; val last: Long
+            if (a.isEmpty()) { val n = b.toLongOrNull() ?: return null; if (n == 0L) return null; first = maxOf(0, size - n); last = size - 1 }
+            else { first = a.toLongOrNull() ?: return null; last = if (b.isEmpty()) size - 1 else minOf(b.toLongOrNull() ?: return null, size - 1) }
+            return if (first in 0..last) first..last else null
+        }
         private val NAME = Regex("[A-Za-z0-9_./-]+")
         private val REASONS = mapOf(200 to "OK", 204 to "No Content", 302 to "Found", 303 to "See Other", 400 to "Bad Request",
-            401 to "Unauthorized", 404 to "Not Found", 405 to "Method Not Allowed", 413 to "Payload Too Large",
+            401 to "Unauthorized", 404 to "Not Found", 405 to "Method Not Allowed", 413 to "Payload Too Large", 416 to "Range Not Satisfiable",
             429 to "Too Many Requests", 431 to "Header Too Large")
         private val TYPES = mapOf("html" to "text/html; charset=utf-8", "css" to "text/css; charset=utf-8",
             "js" to "text/javascript; charset=utf-8", "mjs" to "text/javascript; charset=utf-8",

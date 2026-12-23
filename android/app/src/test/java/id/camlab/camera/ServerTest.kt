@@ -18,12 +18,17 @@ class ServerTest {
     private val frames = Frames { k, _ -> events.add(k) }
     private lateinit var web: WebServer
     private var port = 0
+    private val video = ByteArray(200_000) { (it % 251).toByte() }
 
     @Before fun up() {
         val root = File("../../camlab/static")
         web = WebServer(System.getProperty("camlab.port")?.toInt() ?: 0, Auth(token), frames,
             { File(root, it).takeIf(File::isFile)?.readBytes() }, { "{\"device\":\"test\"}" }, { "{\"events\":[]}" },
-            { k, _ -> events.add(k) }, { k, _ -> events.add(k) })
+            { k, _ -> events.add(k) }, { k, _ -> events.add(k) }, object : WebServer.Videos {
+                override fun set(on: Boolean): Boolean { events.add("rec_$on"); return true }
+                override fun listJson() = "{\"recordings\":[{\"id\":\"7\"}]}"
+                override fun open(id: String) = if (id == "7") video.inputStream() to video.size.toLong() else null
+            })
         web.listen(lo)
         port = web.localPort(lo)!!
     }
@@ -73,6 +78,36 @@ class ServerTest {
         assertTrue(get("/static/exercises.js").contentType.startsWith("text/javascript"))
         assertEquals(404, get("/static/../server.py").responseCode)
         assertEquals(404, get("/static/%2e%2e/server.py").responseCode)
+    }
+
+    @Test fun recordingControlAndVideoRanges() {
+        assertEquals(401, get("/api/record", false, body = "{\"on\":true}").responseCode)
+        assertEquals(401, get("/rec/7.mp4", false).responseCode)
+        assertEquals(200, get("/api/record", body = "{\"on\":true}").responseCode)
+        assertEquals(400, get("/api/record", body = "{}").responseCode)
+        assertTrue("rec_true" in events)
+        assertEquals(404, get("/rec/8.mp4").responseCode)
+        assertArrayEquals(video, get("/rec/7.mp4").inputStream.readBytes())
+        val part = get("/rec/7.mp4").apply { setRequestProperty("Range", "bytes=100000-") }
+        assertEquals(206, part.responseCode)
+        assertEquals("bytes 100000-199999/200000", part.getHeaderField("Content-Range"))
+        assertArrayEquals(video.copyOfRange(100_000, 200_000), part.inputStream.readBytes())
+        assertEquals(416, get("/rec/7.mp4").apply { setRequestProperty("Range", "bytes=200000-") }.responseCode)
+        assertEquals(0L..9L, WebServer.parseRange("bytes=0-9", 100))
+        assertEquals(90L..99L, WebServer.parseRange("bytes=-10", 100))
+        assertEquals(50L..99L, WebServer.parseRange("bytes=50-500", 100))
+        for (bad in listOf("bytes=-0", "bytes=9-1", "bytes=0-1,3-4", "items=0-1", "bytes=-")) assertNull(bad, WebServer.parseRange(bad, 100))
+    }
+
+    @Test fun yuvConversionWithStrides() {
+        val red = 0xFFFF0000.toInt(); val white = -1; val black = 0xFF000000.toInt()
+        val px = intArrayOf(red, red, white, white, red, red, white, white, black, black, black, black, black, black, black, black)
+        val y = java.nio.ByteBuffer.allocate(6 * 4); val uv = java.nio.ByteBuffer.allocate(6 * 2 + 1)
+        val v = (uv.duplicate().position(1) as java.nio.ByteBuffer).slice()
+        Yuv.fromArgb(px, 4, 4, y, 6, 1, uv, 6, 2, v, 6, 2)
+        fun at(b: java.nio.ByteBuffer, i: Int) = b.get(i).toInt() and 255
+        assertEquals(listOf(82, 82, 235, 235), (0..3).map { at(y, it) }); assertEquals(16, at(y, 12))
+        assertEquals(listOf(90, 240, 128, 128), (0..3).map { at(uv, it) })
     }
 
     @Test fun clientEventsAndBadInput() {

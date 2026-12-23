@@ -8,6 +8,7 @@
     <color name="badge">#1D3A30</color>
     <color name="warn">#F5B94A</color>
     <color name="danger">#FF8A80</color>
+    <color name="record_bg">#4A1F1D</color>
     <color name="scrim">#B3000000</color>
     <color name="ripple">#33FFFFFF</color>
 </resources>

@@ -1,5 +1,6 @@
 package id.camlab.camera
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.ActivityManager
 import android.app.Notification
@@ -9,6 +10,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -18,6 +20,7 @@ import android.graphics.Typeface
 import android.net.wifi.WifiManager
 import android.os.BatteryManager
 import android.os.Build
+import android.os.ParcelFileDescriptor
 import android.os.PowerManager
 import android.os.Process
 import android.os.SystemClock
@@ -50,6 +53,7 @@ class CameraService : LifecycleService() {
     private lateinit var wake: PowerManager.WakeLock
     private var wifi: WifiManager.WifiLock? = null
     private val cameraThread = Executors.newSingleThreadExecutor()
+    val recorder = Recorder(this, cameraThread, { Settings.sound(this) && micGranted() }) { k, m -> event(k, m); if (k == "record_start" || k == "record_stop") notifyState() }
     private val ticker = Executors.newSingleThreadScheduledExecutor()
     private var provider: ProcessCameraProvider? = null
     private var nextFrameAt = 0L
@@ -71,7 +75,15 @@ class CameraService : LifecycleService() {
         trimLogs()
         web = WebServer(PORT, Auth(Settings.token(this)), frames, ::asset,
             { status().toString() }, { synchronized(log) { JSONObject().put("events", JSONArray(log.takeLast(50))) }.toString() },
-            ::event, ::event)
+            ::event, ::event, object : WebServer.Videos {
+                override fun set(on: Boolean): Boolean { recorder.set(on); return true }
+                override fun listJson() = JSONObject().put("recordings", JSONArray(Recordings.list(this@CameraService).map {
+                    JSONObject().put("id", it.id).put("name", it.name).put("time_ms", it.timeMs).put("duration_ms", it.durationMs).put("size", it.size)
+                })).toString()
+                override fun open(id: String) = Recordings.open(this@CameraService, id)?.let {
+                    ParcelFileDescriptor.AutoCloseInputStream(it) to it.statSize
+                }
+            })
     }
 
     @SuppressLint("WakelockTimeout")
@@ -79,7 +91,9 @@ class CameraService : LifecycleService() {
         super.onStartCommand(intent, flags, startId)
         if (intent?.action == ACTION_STOP) { stopSelf(); return START_NOT_STICKY }
         try {
-            if (Build.VERSION.SDK_INT >= 30) startForeground(1, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA)
+            if (Build.VERSION.SDK_INT >= 30) startForeground(1, notification(),
+                // Android only lets a background service use the microphone when it was started with this type.
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA or if (micGranted()) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0)
             else startForeground(1, notification())
         } catch (e: Exception) { // e.g. camera permission revoked
             Log.e(TAG, "startForeground", e)
@@ -105,6 +119,7 @@ class CameraService : LifecycleService() {
         ticker.shutdownNow()
         provider?.unbindAll()
         web.stop()
+        recorder.set(false) // queues the end of the file on cameraThread
         cameraThread.shutdown()
         if (wake.isHeld) wake.release()
         wifi?.let { if (it.isHeld) it.release() }
@@ -164,6 +179,7 @@ class CameraService : LifecycleService() {
             val out = ByteArrayOutputStream(100_000)
             upright.compress(Bitmap.CompressFormat.JPEG, 70, out)
             frames.put(out.toByteArray(), hash, power.isInteractive, now)
+            recorder.feed(upright)
         } catch (e: Exception) { Log.e(TAG, "onImage", e) }
     }
 
@@ -236,6 +252,8 @@ class CameraService : LifecycleService() {
                 .put("screen_off_ms", frames.offMs).put("screen_off_frames", frames.offFrames)
                 .put("screen_off_longest_gap_ms", frames.offLongestGapMs)
                 .put("last", JSONObject().put("visibility", f?.let { if (it.screenOn) "visible" else "hidden" })))
+            .put("recording", JSONObject().put("on", recorder.wanted).put("seconds", recorder.seconds).put("finished", recorder.finished)
+                .put("error", recorder.error))
             .put("system", JSONObject().put("battery", battery())
                 .put("memory", JSONObject().put("available_mb", m.availMem shr 20).put("total_mb", m.totalMem shr 20))
                 .put("server_cpu_percent", Math.round(cpuPercent * 10) / 10.0))
@@ -270,9 +288,15 @@ class CameraService : LifecycleService() {
             .createNotificationChannel(NotificationChannel("camera", "Kamera aktif", NotificationManager.IMPORTANCE_LOW))
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val stop = PendingIntent.getService(this, 1, Intent(this, CameraService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)
-        return Notification.Builder(this, "camera").setSmallIcon(R.drawable.ic_stat).setContentTitle("CamLab: kamera aktif")
+        return Notification.Builder(this, "camera").setSmallIcon(R.drawable.ic_stat).setContentTitle(if (recorder.wanted) "CamLab: sedang merekam" else "CamLab: kamera aktif")
             .setContentText("Tetap jalan walau layar mati").setContentIntent(open).setOngoing(true)
             .addAction(Notification.Action.Builder(null, "Stop", stop).build()).build()
+    }
+
+    private fun micGranted() = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
+    private fun notifyState() {
+        if (instance === this) getSystemService(NotificationManager::class.java).notify(1, notification())
     }
 
     companion object {
