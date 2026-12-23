@@ -1,6 +1,6 @@
 {
-  "versionCode": 2,
-  "versionName": "0.3.0",
-  "sha256": "840e902cc74a9896c0a2cb5f0eca4535f8682911d0eb7b20ac55b097606ea292",
-  "notes": "Deteksi benda, analisa di HP sendiri, tampilan baru, tombol Update"
+  "versionCode": 3,
+  "versionName": "0.3.1",
+  "sha256": "9ca634e0a2d2ea6743d71482358598b5d818bcdcff268a4aaded61a22e463303",
+  "notes": "Kamera, Gerakan, dan Benda jadi satu layar"
 }
