@@ -28,7 +28,14 @@ class WebServer(
     private val clientEvent: (String, String) -> Unit,
     private val event: (String, String) -> Unit,
     private val videos: Videos? = null,
+    private val sound: Sound? = null,
 ) {
+    interface Sound {
+        /** Live 16-bit mono PCM until [write] throws; false when the microphone is off. [ready] runs before the first bytes. */
+        fun listen(ready: () -> Unit, write: (ByteArray) -> Unit): Boolean
+        fun talk(pcm: ByteArray)
+    }
+
     interface Videos {
         fun set(on: Boolean): Boolean
         fun listJson(): String
@@ -124,7 +131,7 @@ class WebServer(
         }
         if (headers.containsKey("transfer-encoding")) throw BadRequest(400)
         val len = headers["content-length"]?.let { it.toIntOrNull() ?: throw BadRequest(400) } ?: 0
-        if (len < 0 || len > 4096) throw BadRequest(413)
+        if (len < 0 || len > (if (p[1] == "/api/talk") MAX_TALK else 4096)) throw BadRequest(413)
         val body = ByteArray(len)
         var n = 0
         while (n < len) { val k = i.read(body, n, len - n); if (k < 0) throw BadRequest(400); n += k }
@@ -162,6 +169,7 @@ class WebServer(
             return false
         }
         if (r.method == "POST") {
+            if (r.path == "/api/talk" && sound != null) { sound.talk(r.body); json("{\"ok\":true}"); return true }
             if (r.path == "/api/record" && videos != null) {
                 val on = try { org.json.JSONObject(String(r.body)).getBoolean("on") } catch (e: org.json.JSONException) { text(400, "JSON tidak valid\n"); return true }
                 json("{\"ok\":${videos.set(on)}}")
@@ -180,6 +188,7 @@ class WebServer(
             "/api/status" -> json(statusJson())
             "/api/events" -> json(eventsJson())
             "/api/frame" -> frame(r, out)
+            "/api/audio" -> return audio(r, out)
             "/api/recordings" -> json(videos?.listJson() ?: "{\"recordings\":[]}")
             else -> if (r.path.startsWith("/rec/")) video(r, out, r.path.substring(5).removeSuffix(".mp4")) else if (r.path.startsWith("/static/")) static(r, out, r.path.substring(8)) else text(404, "404\n")
         }
@@ -194,6 +203,15 @@ class WebServer(
             "X-Server-Seq" to "${f.seq}", "X-Client-Seq" to "${f.seq}", "X-Client-Ts" to "${f.tsMs}",
             "X-Server-Ts" to "${f.tsMs}", "X-Age-Ms" to "${System.currentTimeMillis() - f.tsMs}",
             "X-Stalled" to "0", "X-Static" to if (f.static) "1" else "0"))
+    }
+
+    /** An endless response, so the connection always closes afterwards. */
+    private fun audio(r: Request, out: OutputStream): Boolean {
+        val head = "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nX-Sample-Rate: ${Mic.LIVE_RATE}\r\n" +
+            "Cache-Control: no-store\r\n${SECURITY}Connection: close\r\n\r\n"
+        val ok = r.method == "GET" && sound?.listen({ out.write(head.toByteArray(Charsets.ISO_8859_1)); out.flush() }) { out.write(it); out.flush() } == true
+        if (!ok) send(out, r.method, 503, "Mikrofon mati\n".toByteArray(), close = true)
+        return false
     }
 
     /** Supports one byte range, which browsers need to play and seek a video. */
@@ -245,6 +263,7 @@ class WebServer(
 
     companion object {
         const val COOKIE = "camlab_app"
+        const val MAX_TALK = 32 * 1024 // one second of speech
         fun parseRange(header: String, size: Long): LongRange? {
             val m = Regex("bytes=(\\d*)-(\\d*)").matchEntire(header.trim()) ?: return null
             val (a, b) = m.destructured
@@ -256,7 +275,7 @@ class WebServer(
         private val NAME = Regex("[A-Za-z0-9_./-]+")
         private val REASONS = mapOf(200 to "OK", 204 to "No Content", 302 to "Found", 303 to "See Other", 400 to "Bad Request",
             401 to "Unauthorized", 404 to "Not Found", 405 to "Method Not Allowed", 413 to "Payload Too Large", 416 to "Range Not Satisfiable",
-            429 to "Too Many Requests", 431 to "Header Too Large")
+            429 to "Too Many Requests", 431 to "Header Too Large", 503 to "Service Unavailable")
         private val TYPES = mapOf("html" to "text/html; charset=utf-8", "css" to "text/css; charset=utf-8",
             "js" to "text/javascript; charset=utf-8", "mjs" to "text/javascript; charset=utf-8",
             "wasm" to "application/wasm", "txt" to "text/plain; charset=utf-8")

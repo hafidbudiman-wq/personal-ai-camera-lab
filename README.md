@@ -1,6 +1,6 @@
 # Personal AI Camera Lab — V0.1
 
-**[⬇️ Download APK CamLab](https://github.com/hafidbudiman-wq/personal-ai-camera-lab/raw/apk/CamLab.apk)** (HP kamera, Android 9+, tanpa Termux; prototipe V0.3: analisa gerakan + deteksi benda, bisa di HP itu sendiri). Cara pakai: [android/README.md](android/README.md).
+**[⬇️ Download APK CamLab](https://github.com/hafidbudiman-wq/personal-ai-camera-lab/raw/apk/CamLab.apk)** (Android 9+, tanpa Termux; prototipe V0.5: satu aplikasi untuk HP kamera dan HP penonton, dengan rekaman, suara dua arah, analisa gerakan, dan deteksi benda). Cara pakai: [android/README.md](android/README.md).
 
 **Phone as Server + Browser Camera Test** (Arsitektur A, prototipe).
 

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="60dp" android:background="@color/surface" android:baselineAligned="false">
+    <LinearLayout android:id="@+id/nav_camera" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/row_tap" android:gravity="center" android:orientation="vertical">
+        <ImageView style="@style/Icon" android:src="@drawable/ic_camera" android:tint="@color/tab_text" android:duplicateParentState="true" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:duplicateParentState="true" android:fontFamily="sans-serif-medium" android:text="Jadi kamera" android:textColor="@color/tab_text" android:textSize="12sp" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/nav_watch" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/row_tap" android:gravity="center" android:orientation="vertical">
+        <ImageView style="@style/Icon" android:src="@drawable/ic_viewer" android:tint="@color/tab_text" android:duplicateParentState="true" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:duplicateParentState="true" android:fontFamily="sans-serif-medium" android:text="Lihat kamera" android:textColor="@color/tab_text" android:textSize="12sp" />
+    </LinearLayout>
+</LinearLayout>

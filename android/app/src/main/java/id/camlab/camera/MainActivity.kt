@@ -6,7 +6,6 @@ import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
@@ -17,20 +16,13 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
-import android.text.format.Formatter
 import android.view.Surface
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
-import android.view.accessibility.AccessibilityNodeInfo
-import android.widget.Button
 import android.widget.ImageView
-import android.widget.TextView
-import android.widget.Toast
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 import kotlin.concurrent.thread
 
@@ -48,7 +40,10 @@ class MainActivity : Activity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        if (state == null && intent.action == Intent.ACTION_MAIN && Settings.watching(this)) openWatch()
         setContentView(R.layout.main)
+        view(R.id.nav_camera).isSelected = true
+        tap(R.id.nav_watch) { openWatch() }
         ai = AiView(this, findViewById(R.id.ai))
         findViewById<View>(R.id.preview_card).clipToOutline = true
         text(R.id.version).text = "Versi ${BuildConfig.VERSION_NAME}"
@@ -78,16 +73,9 @@ class MainActivity : Activity() {
         labels()
     }
 
-    private fun text(id: Int) = findViewById<TextView>(id)
-
-    private fun tap(id: Int, action: () -> Unit) = findViewById<View>(id).run {
-        setOnClickListener { action() }
-        accessibilityDelegate = object : View.AccessibilityDelegate() {
-            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
-                super.onInitializeAccessibilityNodeInfo(host, info)
-                info.className = Button::class.java.name
-            }
-        }
+    private fun openWatch() {
+        Settings.setWatching(this, true)
+        startActivity(Intent(this, WatchActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION))
     }
 
     override fun onResume() { super.onResume(); shownRecordings = -1; labels(); ai.resume(); ui.post(refresh); checkUpdate(manual = false) }
@@ -116,7 +104,6 @@ class MainActivity : Activity() {
         if (page != null) select(null) else super.onBackPressed()
     }
 
-
     private fun micGranted() = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
     private fun record() {
@@ -137,7 +124,7 @@ class MainActivity : Activity() {
             if (micGranted()) { if (CameraService.instance != null) CameraService.start(this) } // restart the service type with the microphone
             else {
                 Settings.setSound(this, false)
-                toast("Izin mikrofon ditolak, jadi rekaman tanpa suara. Bisa diubah di Pengaturan → Suara rekaman.")
+                toast("Izin mikrofon ditolak, jadi tidak ada suara. Bisa diubah di Pengaturan → Mikrofon.")
             }
             labels()
             if (code == ASK_MIC_AND_RECORD) ui.postDelayed({ CameraService.instance?.recorder?.set(true) }, 700)
@@ -172,7 +159,7 @@ class MainActivity : Activity() {
             visibility = if (on) View.VISIBLE else View.GONE
             isSelected = rec?.wanted == true
         }
-        text(R.id.record_text).text = if (rec?.wanted == true) "Stop · ${rec.seconds / 60}:%02d".format(rec.seconds % 60) else "Rekam"
+        text(R.id.record_text).text = if (rec?.wanted == true) "Stop · ${clock(rec.seconds)}" else "Rekam"
         showRecordings(rec?.finished ?: 0)
         findViewById<View>(R.id.off).visibility = if (on) View.GONE else View.VISIBLE
         text(R.id.live).visibility = if (on) View.VISIBLE else View.GONE
@@ -189,16 +176,16 @@ class MainActivity : Activity() {
             else -> "${x.offMs / 60000}m ${x.offMs / 1000 % 60}d · ${x.offFrames} frame"
         }
         text(R.id.stat_off_gap).text = x?.takeIf { it.offFrames > 0 }?.let { sec(it.offLongestGapMs) } ?: "-"
-        if (s == null || x == null) { showFrame(null); shownSeq = 0; return }
+        if (s == null || x == null) { showPicture(null); shownSeq = 0; return }
         status(R.id.live, String.format(Locale.US, "Langsung · %.0f FPS", x.fps()), if (x.fps() > 0) R.color.accent else R.color.warn)
         page?.let {
-            if (openWhenReady && s.listening.isNotEmpty()) { openWhenReady = false; ai.open(it) }
+            if (openWhenReady && s.listening.isNotEmpty()) { openWhenReady = false; ai.open(it, AiView.LOCAL, Settings.token(this)) }
             return
         }
         val f = x.last()
         if (f != null && f.seq != shownSeq) {
             shownSeq = f.seq
-            showFrame(BitmapFactory.decodeByteArray(f.jpeg, 0, f.jpeg.size, BitmapFactory.Options().apply { inSampleSize = 2 }))
+            showPicture(BitmapFactory.decodeByteArray(f.jpeg, 0, f.jpeg.size, BitmapFactory.Options().apply { inSampleSize = 2 }))
         }
     }
 
@@ -220,12 +207,7 @@ class MainActivity : Activity() {
                     else -> "Tonton lewat Lihat saja di HP lain."
                 }
                 for (item in items) {
-                    val row = layoutInflater.inflate(R.layout.recording, box, false)
-                    row.findViewById<TextView>(R.id.time).text = SimpleDateFormat("d MMM, HH.mm", Locale.forLanguageTag("id-ID")).format(Date(item.timeMs))
-                    row.findViewById<TextView>(R.id.size).text = listOfNotNull(
-                        item.durationMs.takeIf { it > 0 }?.let { "${it / 60000}:%02d".format(it / 1000 % 60) }, Formatter.formatShortFileSize(this, item.size)).joinToString(" · ")
-                    row.setOnClickListener { play(item) }
-                    box.addView(row)
+                    recordingRow(box, item.timeMs, item.durationMs, item.size) { play(item) }
                 }
             }
         }
@@ -235,17 +217,6 @@ class MainActivity : Activity() {
         val uri = item.uri ?: return toast("Tonton lewat Lihat saja di HP lain.")
         try { startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "video/mp4").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
         catch (e: ActivityNotFoundException) { toast("Tidak ada aplikasi pemutar video. Buka lewat Galeri.") }
-    }
-
-    private fun status(id: Int, label: String, color: Int) = text(id).run {
-        text = label
-        compoundDrawableTintList = ColorStateList.valueOf(getColor(color))
-    }
-
-    /** The frame keeps its real shape; a tiny blurred copy fills the space beside it. */
-    private fun showFrame(b: Bitmap?) {
-        findViewById<ImageView>(R.id.preview).setImageBitmap(b)
-        findViewById<ImageView>(R.id.backdrop).setImageBitmap(b?.let { Bitmap.createScaledBitmap(it, 9, 9 * it.height / it.width, true) })
     }
 
     private fun sec(ms: Long) = String.format(Locale.US, "%.1f dtk", ms / 1000.0)
@@ -332,8 +303,6 @@ class MainActivity : Activity() {
             }
         }
     }
-
-    private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
 
     private companion object {
         const val ASK_MIC = 2

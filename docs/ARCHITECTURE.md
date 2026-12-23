@@ -265,3 +265,25 @@ flowchart LR
   G -- "Tailscale + token" --> V["Viewer: tonton / simpan"]
   V -- "tombol Rekam / Stop" --> E
 ```
+
+**Satu aplikasi, dua peran (0.5.0):** menu bawah **Jadi kamera** atau **Lihat kamera**. QR di-scan sekali, lalu kamera tersimpan di HP itu (alamat Tailscale + token, penyimpanan privat aplikasi).
+
+```mermaid
+flowchart LR
+  subgraph CAM["📱 Jadi kamera"]
+    S["Server APK :8090"]
+    M["Mikrofon"] --> S
+    S --> P["Speaker"]
+  end
+  subgraph VIEW["📱 Lihat kamera"]
+    L["Gambar + rekaman"]
+    E["Dengar suara"]
+    T["Tahan untuk bicara"]
+  end
+  S == "GET /api/frame, /rec/…" ==> L
+  S == "GET /api/audio<br/>PCM 22 kHz" ==> E
+  T == "POST /api/talk<br/>PCM 16 kHz" ==> S
+  L -- "POST /api/record" --> S
+```
+
+Mikrofon hanya aktif selama ada yang merekam atau mendengarkan, dan bisa dimatikan di *Pengaturan → Mikrofon*. Bicara hanya bisa dari aplikasi, karena browser hanya mengizinkan mikrofon di HTTPS. HTTP polos hanya dipakai ke `127.0.0.1` dan alamat Tailscale (`100.64.0.0/10`), yang lalu lintasnya sudah dienkripsi WireGuard.

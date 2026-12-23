@@ -53,7 +53,9 @@ class CameraService : LifecycleService() {
     private lateinit var wake: PowerManager.WakeLock
     private var wifi: WifiManager.WifiLock? = null
     private val cameraThread = Executors.newSingleThreadExecutor()
-    val recorder = Recorder(this, cameraThread, { Settings.sound(this) && micGranted() }) { k, m -> event(k, m); if (k == "record_start" || k == "record_stop") notifyState() }
+    private val mic = Mic { Settings.sound(this) && micGranted() }
+    private val speaker by lazy { Speaker(this, ::event) }
+    val recorder = Recorder(this, mic) { k, m -> event(k, m); if (k == "record_start" || k == "record_stop") notifyState() }
     private val ticker = Executors.newSingleThreadScheduledExecutor()
     private var provider: ProcessCameraProvider? = null
     private var nextFrameAt = 0L
@@ -82,6 +84,22 @@ class CameraService : LifecycleService() {
                 })).toString()
                 override fun open(id: String) = Recordings.open(this@CameraService, id)?.let {
                     ParcelFileDescriptor.AutoCloseInputStream(it) to it.statSize
+                }
+            }, object : WebServer.Sound {
+                override fun talk(pcm: ByteArray) = speaker.play(pcm)
+                override fun listen(ready: () -> Unit, write: (ByteArray) -> Unit): Boolean {
+                    val feed = mic.open() ?: return false
+                    try {
+                        var chunk = feed.next(3000) ?: return false
+                        ready()
+                        event("listen_audio", "Ada yang mendengarkan suara")
+                        // The setting can change while somebody listens.
+                        while (instance === this@CameraService && Settings.sound(this@CameraService)) {
+                            write(Mic.halve(chunk.pcm))
+                            chunk = feed.next(3000) ?: break
+                        }
+                    } finally { mic.close(feed) }
+                    return true
                 }
             })
     }
@@ -119,7 +137,8 @@ class CameraService : LifecycleService() {
         ticker.shutdownNow()
         provider?.unbindAll()
         web.stop()
-        recorder.set(false) // queues the end of the file on cameraThread
+        speaker.closeIfIdle(force = true)
+        recorder.shutdown()
         cameraThread.shutdown()
         if (wake.isHeld) wake.release()
         wifi?.let { if (it.isHeld) it.release() }
@@ -210,6 +229,7 @@ class CameraService : LifecycleService() {
                 }
             }
             tailscaleIp = ts?.hostAddress?.takeIf { it in web.listening }
+            speaker.closeIfIdle()
             val age = frames.checkGap()
             val sinceBind = SystemClock.elapsedRealtime() - lastBind
             val noFrames = age > 10_000 || frames.total == 0L
@@ -254,6 +274,7 @@ class CameraService : LifecycleService() {
                 .put("last", JSONObject().put("visibility", f?.let { if (it.screenOn) "visible" else "hidden" })))
             .put("recording", JSONObject().put("on", recorder.wanted).put("seconds", recorder.seconds).put("finished", recorder.finished)
                 .put("error", recorder.error))
+            .put("audio", JSONObject().put("mic", Settings.sound(this) && micGranted()))
             .put("system", JSONObject().put("battery", battery())
                 .put("memory", JSONObject().put("available_mb", m.availMem shr 20).put("total_mb", m.totalMem shr 20))
                 .put("server_cpu_percent", Math.round(cpuPercent * 10) / 10.0))

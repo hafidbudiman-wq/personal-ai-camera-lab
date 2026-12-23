@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="match_parent"
-    android:fitsSystemWindows="true" android:scrollbars="none">
+    android:fitsSystemWindows="true" android:orientation="vertical">
+<ScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:scrollbars="none">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"
         android:paddingStart="18dp" android:paddingTop="14dp" android:paddingEnd="18dp" android:paddingBottom="24dp">
 
@@ -81,7 +82,7 @@
                 <TextView style="@style/Title" android:layout_marginTop="6dp" android:gravity="center" android:text="Lihat saja" android:textSize="14sp" />
             </LinearLayout>
         </LinearLayout>
-        <TextView style="@style/Sub" android:layout_marginTop="8dp" android:text="Menampilkan QR untuk di-scan. HP lain harus Tailscale Connected." />
+        <TextView style="@style/Sub" android:layout_marginTop="8dp" android:text="Menampilkan QR. Scan dari CamLab di HP lain (menu Lihat kamera), atau dari kamera HP untuk buka di Chrome." />
 
         <TextView style="@style/Section" android:text="Rekaman" />
         <LinearLayout android:id="@+id/recordings" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/card" android:orientation="vertical" android:padding="4dp" />
@@ -127,7 +128,7 @@
             <LinearLayout android:id="@+id/sound" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/row_tap"
                 android:gravity="center_vertical" android:minHeight="56dp" android:paddingStart="12dp" android:paddingEnd="8dp">
                 <ImageView style="@style/Icon" android:src="@drawable/ic_mic" />
-                <TextView style="@style/Title" android:layout_width="0dp" android:layout_marginStart="14dp" android:layout_weight="1" android:fontFamily="sans-serif" android:text="Suara rekaman" />
+                <TextView style="@style/Title" android:layout_width="0dp" android:layout_marginStart="14dp" android:layout_weight="1" android:fontFamily="sans-serif" android:text="Mikrofon" />
                 <TextView android:id="@+id/sound_value" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/muted" android:textSize="14sp" />
                 <ImageView style="@style/Icon" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginStart="4dp" android:src="@drawable/ic_chevron" android:tint="@color/muted" />
             </LinearLayout>
@@ -157,3 +158,5 @@
         <TextView android:id="@+id/version" style="@style/Sub" android:layout_marginTop="20dp" android:gravity="center" />
     </LinearLayout>
 </ScrollView>
+<include layout="@layout/nav" />
+</LinearLayout>

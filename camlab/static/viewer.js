@@ -89,6 +89,40 @@ $("rec").addEventListener("click", async () => {
   $("rec").disabled = false;
 });
 
+// Dengar suara langsung: PCM 16-bit mono lewat satu respons yang tidak pernah selesai.
+let listening = null;
+$("listen").addEventListener("click", () => { if (listening) listening.abort(); else listen(); });
+
+async function listen() {
+  const stop = listening = new AbortController(), ctx = new AudioContext();
+  $("listen").textContent = "🔊 Suara nyala";
+  try {
+    const res = await fetch("/api/audio", { cache: "no-store", signal: stop.signal });
+    if (!res.ok) throw new Error("mikrofon di HP kamera mati");
+    const rate = Number(res.headers.get("X-Sample-Rate")), reader = res.body.getReader();
+    let rest = new Uint8Array(0), at = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const all = new Uint8Array(rest.length + value.length);
+      all.set(rest); all.set(value, rest.length);
+      const n = all.length >> 1;
+      rest = all.slice(n * 2);
+      if (!n || at - ctx.currentTime > 1) continue; // tertinggal > 1 dtk: buang supaya tetap langsung
+      const view = new DataView(all.buffer), buf = ctx.createBuffer(1, n, rate), out = buf.getChannelData(0);
+      for (let i = 0; i < n; i++) out[i] = view.getInt16(i * 2, true) / 32768;
+      const src = ctx.createBufferSource();
+      src.buffer = buf; src.connect(ctx.destination);
+      if (at < ctx.currentTime) at = ctx.currentTime + 0.2;
+      src.start(at);
+      at += n / rate;
+    }
+  } catch (err) { if (!stop.signal.aborted) setText("rec-info", `suara: ${err.message}`, "bad"); }
+  ctx.close();
+  listening = null;
+  $("listen").textContent = "🔈 Dengar suara";
+}
+
 async function statusLoop() {
   for (;;) {
     try {
@@ -108,6 +142,7 @@ async function statusLoop() {
       setText("st-up", dur(st.uptime_s));
       setText("st-listen", st.listen.map((ip) => `${ip}:${st.port}`).join(", "));
       await showRecording(st.recording);
+      $("listen").hidden = !st.audio?.mic;
       const ev = await (await fetch("/api/events", { cache: "no-store" })).json();
       const ul = $("events");
       ul.textContent = "";

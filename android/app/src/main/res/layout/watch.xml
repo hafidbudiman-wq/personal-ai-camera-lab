@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:fitsSystemWindows="true" android:orientation="vertical">
+<ScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:scrollbars="none">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"
+        android:paddingStart="18dp" android:paddingTop="14dp" android:paddingEnd="18dp" android:paddingBottom="24dp">
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+            <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:fontFamily="sans-serif-medium"
+                android:text="CamLab" android:textColor="@color/text" android:textSize="26sp" />
+            <TextView android:id="@+id/connection" style="@style/Pill" android:background="@drawable/card" android:drawableStart="@drawable/dot" android:drawablePadding="8dp" />
+        </LinearLayout>
+
+        <TextView android:id="@+id/update_hint" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="14dp" android:background="@drawable/update_card" android:fontFamily="sans-serif-medium" android:gravity="center" android:textColor="@color/accent" android:textSize="15sp" android:visibility="gone" />
+
+        <LinearLayout android:id="@+id/empty" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:background="@drawable/card" android:gravity="center_horizontal" android:orientation="vertical" android:padding="28dp" android:visibility="gone">
+            <ImageView style="@style/Icon" android:layout_width="52dp" android:layout_height="52dp" android:src="@drawable/ic_viewer" android:tint="@color/muted" />
+            <TextView style="@style/Title" android:layout_marginTop="12dp" android:gravity="center" android:text="Belum ada kamera" />
+            <TextView style="@style/Sub" android:gravity="center" android:text="Di HP kamera: buka CamLab, nyalakan kamera, lalu pencet Lihat saja. Setelah itu scan QR-nya dari sini. Cukup sekali." />
+            <TextView android:id="@+id/scan_first" android:layout_width="match_parent" android:layout_height="56dp" android:layout_marginTop="20dp" android:background="@drawable/primary" android:fontFamily="sans-serif-medium" android:gravity="center" android:text="Scan QR kamera" android:textColor="@color/on_accent" android:textSize="17sp" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/watch" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+        <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:scrollbars="none">
+            <LinearLayout android:id="@+id/cameras" android:layout_width="wrap_content" android:layout_height="44dp" android:orientation="horizontal" />
+        </HorizontalScrollView>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="52dp" android:layout_marginTop="12dp" android:background="@drawable/card" android:baselineAligned="false" android:padding="4dp">
+            <LinearLayout android:id="@+id/tab_camera" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/tab" android:gravity="center">
+                <ImageView style="@style/Icon" android:layout_width="20dp" android:layout_height="20dp" android:src="@drawable/ic_camera" android:tint="@color/tab_text" android:duplicateParentState="true" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="7dp" android:duplicateParentState="true" android:fontFamily="sans-serif-medium" android:text="Kamera" android:textColor="@color/tab_text" android:textSize="15sp" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/tab_analisa" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/tab" android:gravity="center">
+                <ImageView style="@style/Icon" android:layout_width="20dp" android:layout_height="20dp" android:src="@drawable/ic_motion" android:tint="@color/tab_text" android:duplicateParentState="true" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="7dp" android:duplicateParentState="true" android:fontFamily="sans-serif-medium" android:text="Gerakan" android:textColor="@color/tab_text" android:textSize="15sp" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/tab_deteksi" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/tab" android:gravity="center">
+                <ImageView style="@style/Icon" android:layout_width="20dp" android:layout_height="20dp" android:src="@drawable/ic_objects" android:tint="@color/tab_text" android:duplicateParentState="true" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="7dp" android:duplicateParentState="true" android:fontFamily="sans-serif-medium" android:text="Benda" android:textColor="@color/tab_text" android:textSize="15sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <FrameLayout android:id="@+id/ai" android:layout_width="match_parent" android:layout_height="510dp" android:layout_marginTop="12dp" android:visibility="gone" />
+
+        <FrameLayout android:id="@+id/preview_card" android:layout_width="match_parent" android:layout_height="340dp" android:layout_marginTop="12dp" android:background="@drawable/card">
+            <ImageView android:id="@+id/backdrop" android:layout_width="match_parent" android:layout_height="match_parent" android:alpha="0.45" android:importantForAccessibility="no" android:scaleType="centerCrop" />
+            <ImageView android:id="@+id/preview" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="Gambar kamera saat ini" android:scaleType="fitCenter" />
+            <LinearLayout android:id="@+id/off" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:orientation="vertical">
+                <ImageView style="@style/Icon" android:layout_width="52dp" android:layout_height="52dp" android:src="@drawable/ic_camera" android:tint="@color/muted" />
+                <TextView style="@style/Title" android:layout_marginTop="10dp" android:gravity="center" android:id="@+id/off_title" android:text="Menyambung…" />
+                <TextView style="@style/Sub" android:gravity="center" android:id="@+id/off_note" />
+            </LinearLayout>
+            <TextView android:id="@+id/live" style="@style/Pill" android:layout_margin="12dp" android:drawableStart="@drawable/dot" android:drawablePadding="8dp" />
+        </FrameLayout>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="56dp" android:layout_marginTop="14dp" android:baselineAligned="false">
+            <LinearLayout android:id="@+id/record" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginEnd="10dp" android:layout_weight="1" android:background="@drawable/record" android:gravity="center">
+                <TextView android:id="@+id/record_text" android:layout_width="wrap_content" android:layout_height="wrap_content" android:drawableStart="@drawable/dot" android:drawablePadding="10dp" android:drawableTint="@color/danger"
+                    android:fontFamily="sans-serif-medium" android:gravity="center" android:textColor="@color/text" android:textSize="17sp" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/listen" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/listen" android:gravity="center">
+                <TextView android:id="@+id/listen_text" android:layout_width="wrap_content" android:layout_height="wrap_content" android:drawableStart="@drawable/ic_sound" android:drawablePadding="10dp" android:drawableTint="@color/accent"
+                    android:fontFamily="sans-serif-medium" android:gravity="center" android:textColor="@color/text" android:textSize="17sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/talk" android:layout_width="match_parent" android:layout_height="68dp" android:layout_marginTop="10dp" android:background="@drawable/talk" android:clickable="true" android:focusable="true" android:gravity="center">
+            <ImageView style="@style/Icon" android:src="@drawable/ic_mic" android:tint="@color/on_accent" />
+            <TextView android:id="@+id/talk_text" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:fontFamily="sans-serif-medium" android:text="Tahan untuk bicara" android:textColor="@color/on_accent" android:textSize="17sp" />
+        </LinearLayout>
+
+        <TextView style="@style/Section" android:text="Rekaman di HP kamera" />
+        <LinearLayout android:id="@+id/recordings" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/card" android:orientation="vertical" android:padding="4dp" />
+        <TextView android:id="@+id/recordings_note" style="@style/Sub" android:layout_marginTop="8dp" />
+
+        <TextView android:id="@+id/forget" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="24dp" android:background="@drawable/row_tap" android:gravity="center" android:text="Hapus kamera ini dari daftar" android:textColor="@color/danger" android:textSize="15sp" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>
+<include layout="@layout/nav" />
+</LinearLayout>

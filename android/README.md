@@ -1,6 +1,6 @@
-# CamLab APK (V0.3, prototipe)
+# CamLab APK (V0.5, prototipe)
 
-Aplikasi Android pengganti Termux + Chrome di **HP kamera**. HP lain tetap cukup pakai browser.
+Satu aplikasi, dua peran: **Jadi kamera** dan **Lihat kamera** (gambar, suara, bicara, rekam). HP lain juga bisa menonton lewat browser.
 
 - Kamera (CameraX) dan server jalan di *foreground service*, dirancang tetap jalan saat layar mati.
 - Halaman Viewer, Analisa gerakan, Deteksi benda + model AI sudah ada di dalam APK (diambil dari `../camlab/static`).
@@ -14,7 +14,7 @@ Tes layar mati: tekan Nyalakan kamera, matikan layar 10 menit, buka lagi. Aplika
 
 Update: aplikasi mengecek `version.json` di branch `apk` saat dibuka (paling sering tiap 30 menit), atau lewat *Pengaturan → Cek update*. Kalau ada versi baru muncul kartu **Update**: APK diunduh, dicek SHA-256-nya, lalu Android minta konfirmasi pasang. Android hanya menerima APK dengan kunci yang sama. Kamera berhenti saat update, jadi harus dinyalakan lagi.
 
-Rekam: tekan **Rekam** di aplikasi atau di Viewer. Video masuk Galeri (`Movies/CamLab`), dibagi per 10 menit, ±700 MB per jam. Suara bisa dimatikan di *Pengaturan → Suara rekaman*.
+Rekam: tekan **Rekam** di aplikasi atau di Viewer. Video masuk Galeri (`Movies/CamLab`), dibagi per 10 menit, ±700 MB per jam. Suara bisa dimatikan di *Pengaturan → Mikrofon*.
 
 ## Build
 

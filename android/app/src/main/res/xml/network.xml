@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- HTTP polos hanya untuk server CamLab di HP ini sendiri. -->
+<!-- HTTP polos hanya dipakai ke 127.0.0.1 dan alamat Tailscale (sudah dienkripsi WireGuard). Rentang IP tidak bisa
+     ditulis di sini, jadi batasnya dijaga di kode: lihat Cameras.parse(). Update selalu lewat HTTPS. -->
 <network-security-config>
-    <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="false">127.0.0.1</domain>
-    </domain-config>
+    <base-config cleartextTrafficPermitted="true" />
 </network-security-config>

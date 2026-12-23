@@ -8,14 +8,18 @@ import android.media.MediaFormat
 import android.os.SystemClock
 import android.util.Log
 import java.nio.ByteBuffer
-import java.util.concurrent.Executor
+import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Records the same frames the viewers see (10 FPS, with the clock printed on them), with sound when [micAllowed], to H.264 MP4 files.
- * It does not touch the camera, so starting or stopping never interrupts viewers. All codec work runs on [thread],
- * the thread that also calls [feed].
+ * Records the same frames the viewers see (10 FPS, with the clock printed on them), with sound when [mic] is allowed, to H.264 MP4 files.
+ * It does not touch the camera, so starting or stopping never interrupts viewers, and all codec work runs on its own
+ * thread: when that falls behind, the recording skips a frame but the live picture does not.
  */
-class Recorder(private val context: Context, private val thread: Executor, private val micAllowed: () -> Boolean, private val event: (String, String) -> Unit) {
+class Recorder(private val context: Context, private val mic: Mic, private val event: (String, String) -> Unit) {
+    private val thread = Executors.newSingleThreadExecutor()
+    private val busy = AtomicBoolean()
     @Volatile var wanted = false; private set
     @Volatile var startedAt = 0L; private set
     @Volatile var error: String? = null; private set
@@ -52,10 +56,19 @@ class Recorder(private val context: Context, private val thread: Executor, priva
         thread.execute(::closeFile)
     }
 
-    /** Camera thread, for every frame. */
+    /** Finishes the current file, then ends for good. */
+    fun shutdown() { set(false); thread.shutdown() }
+
+    /** For every frame; returns at once. [frame] must not be changed afterwards. */
     fun feed(frame: Bitmap) {
-        if (!wanted) return
+        if (!wanted || !busy.compareAndSet(false, true)) return
         val now = SystemClock.elapsedRealtime()
+        try { thread.execute { try { add(frame, now) } finally { busy.set(false) } } }
+        catch (e: RejectedExecutionException) { busy.set(false) } // shut down
+    }
+
+    private fun add(frame: Bitmap, now: Long) {
+        if (!wanted) return
         try {
             if (now - spaceCheckedAt > 10_000 || codec == null) {
                 spaceCheckedAt = now
@@ -90,10 +103,10 @@ class Recorder(private val context: Context, private val thread: Executor, priva
             it.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
             it.start()
         }
-        val sound = micAllowed()
-        val out = Recordings.create(context).let { file = it; Mp4Writer(it.fd.fileDescriptor, sound) }
+        val sound = mic.open()
+        val out = Recordings.create(context).let { file = it; Mp4Writer(it.fd.fileDescriptor, sound != null) }
         writer = out
-        if (sound) audio = AudioCapture(out, now) { event("record_no_sound", "Mikrofon tidak bisa dipakai, rekaman tanpa suara") }
+        if (sound != null) audio = AudioCapture(mic, sound, out, now) { event("record_no_sound", "Mikrofon tidak bisa dipakai, rekaman tanpa suara") }
     }
 
     private fun encode(frame: Bitmap, ptsUs: Long) {
@@ -125,7 +138,7 @@ class Recorder(private val context: Context, private val thread: Executor, priva
         }
     }
 
-    /** Camera thread. An MP4 is only playable after this, which is why long recordings are split into files. */
+    /** An MP4 is only playable after this, which is why long recordings are split into files. */
     private fun closeFile() {
         val f = file
         val c = codec

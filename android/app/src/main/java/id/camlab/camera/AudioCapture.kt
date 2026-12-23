@@ -1,60 +1,49 @@
 package id.camlab.camera
 
-import android.annotation.SuppressLint
-import android.media.AudioFormat
-import android.media.AudioRecord
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
-import android.media.MediaRecorder
 import android.os.SystemClock
 import android.util.Log
 import kotlin.concurrent.thread
 
 /** Microphone to AAC for one file, on its own thread. Times count from [fileStart], the same zero as the video. */
-class AudioCapture(private val writer: Mp4Writer, private val fileStart: Long, private val failed: () -> Unit) {
+class AudioCapture(private val mic: Mic, private val feed: Mic.Feed, private val writer: Mp4Writer, private val fileStart: Long, private val failed: () -> Unit) {
     @Volatile private var running = true
     private val worker = thread(name = "camlab-audio") { run() }
 
     fun finish() { running = false; worker.join(3000) }
 
-    @SuppressLint("MissingPermission") // CameraService only creates this when the permission is granted
     private fun run() {
-        var mic: AudioRecord? = null
         var codec: MediaCodec? = null
         try {
-            val min = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
-            mic = AudioRecord(MediaRecorder.AudioSource.CAMCORDER, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min * 4, RATE))
-            check(mic.state == AudioRecord.STATE_INITIALIZED) { "mikrofon tidak siap" }
             codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC).apply {
-                configure(MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, RATE, 1).apply {
+                configure(MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, Mic.RATE, 1).apply {
                     setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
                     setInteger(MediaFormat.KEY_BIT_RATE, 64_000)
-                    setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, CHUNK * 2)
+                    setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, Mic.CHUNK * 2)
                 }, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
                 start()
             }
-            mic.startRecording()
-            check(mic.recordingState == AudioRecord.RECORDSTATE_RECORDING) { "mikrofon dipakai aplikasi lain" }
-            val pcm = ByteArray(CHUNK * 2)
             var base = -1L
-            var samples = 0L
+            var first = 0L
+            var end = 0L
             while (running) {
-                val n = mic.read(pcm, 0, pcm.size)
-                if (n < 0) throw IllegalStateException("mikrofon berhenti ($n)")
-                if (n == 0) continue
-                if (base < 0) base = maxOf(0, (SystemClock.elapsedRealtime() - fileStart) * 1000 - us(n / 2L))
+                val chunk = feed.next(200)
+                if (chunk == null) { check(!feed.failed) { "mikrofon tidak bisa dipakai" }; continue }
+                val n = chunk.pcm.size
+                if (base < 0) { first = chunk.index; base = maxOf(0, (chunk.endMs - fileStart) * 1000 - us(n / 2L)) }
+                end = chunk.index - first + n / 2
                 val i = codec.dequeueInputBuffer(100_000)
-                if (i >= 0) {
-                    codec.getInputBuffer(i)!!.apply { clear(); put(pcm, 0, n) }
-                    codec.queueInputBuffer(i, 0, n, base + us(samples), 0)
+                if (i >= 0) { // a skipped chunk leaves a hole, so sound stays in step with the picture
+                    codec.getInputBuffer(i)!!.apply { clear(); put(chunk.pcm) }
+                    codec.queueInputBuffer(i, 0, n, base + us(chunk.index - first), 0)
                 }
-                samples += n / 2 // also when skipped, so sound stays in step with the picture
                 drain(codec, 0)
             }
             val i = codec.dequeueInputBuffer(500_000)
             if (i >= 0) {
-                codec.queueInputBuffer(i, 0, 0, maxOf(base, 0) + us(samples), MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                codec.queueInputBuffer(i, 0, 0, maxOf(base, 0) + us(end), MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                 val until = SystemClock.elapsedRealtime() + 1500
                 while (!drain(codec, 50_000) && SystemClock.elapsedRealtime() < until) Unit
             }
@@ -63,14 +52,13 @@ class AudioCapture(private val writer: Mp4Writer, private val fileStart: Long, p
             writer.giveUpAudio()
             failed()
         } finally {
-            runCatching { mic?.stop() }
-            mic?.release()
+            mic.close(feed)
             runCatching { codec?.stop() }
             codec?.release()
         }
     }
 
-    private fun us(samples: Long) = samples * 1_000_000 / RATE
+    private fun us(samples: Long) = samples * 1_000_000 / Mic.RATE
 
     private val info = MediaCodec.BufferInfo()
     private fun drain(c: MediaCodec, timeoutUs: Long): Boolean {
@@ -83,10 +71,5 @@ class AudioCapture(private val writer: Mp4Writer, private val fileStart: Long, p
             c.releaseOutputBuffer(i, false)
             if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) return true
         }
-    }
-
-    companion object {
-        private const val RATE = 44_100
-        private const val CHUNK = 2048
     }
 }

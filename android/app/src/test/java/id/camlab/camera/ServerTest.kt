@@ -18,6 +18,7 @@ class ServerTest {
     private val frames = Frames { k, _ -> events.add(k) }
     private lateinit var web: WebServer
     private var port = 0
+    private var micOn = true
     private val video = ByteArray(200_000) { (it % 251).toByte() }
 
     @Before fun up() {
@@ -28,6 +29,13 @@ class ServerTest {
                 override fun set(on: Boolean): Boolean { events.add("rec_$on"); return true }
                 override fun listJson() = "{\"recordings\":[{\"id\":\"7\"}]}"
                 override fun open(id: String) = if (id == "7") video.inputStream() to video.size.toLong() else null
+            }, object : WebServer.Sound {
+                override fun talk(pcm: ByteArray) { events.add("talk_${pcm.size}") }
+                override fun listen(ready: () -> Unit, write: (ByteArray) -> Unit): Boolean {
+                    if (!micOn) return false
+                    ready(); repeat(3) { write(byteArrayOf(1, 2, 3, 4)) }
+                    return true
+                }
             })
         web.listen(lo)
         port = web.localPort(lo)!!
@@ -97,6 +105,49 @@ class ServerTest {
         assertEquals(90L..99L, WebServer.parseRange("bytes=-10", 100))
         assertEquals(50L..99L, WebServer.parseRange("bytes=50-500", 100))
         for (bad in listOf("bytes=-0", "bytes=9-1", "bytes=0-1,3-4", "items=0-1", "bytes=-")) assertNull(bad, WebServer.parseRange(bad, 100))
+    }
+
+    @Test fun soundBothWays() {
+        assertEquals(401, get("/api/audio", false).responseCode)
+        assertEquals(401, get("/api/talk", false, body = "xx").responseCode)
+        val a = get("/api/audio")
+        assertEquals("22050", a.getHeaderField("X-Sample-Rate"))
+        assertEquals(12, a.inputStream.readBytes().size)
+        micOn = false
+        assertEquals(503, get("/api/audio").responseCode)
+        assertEquals(200, get("/api/talk", body = "x".repeat(WebServer.MAX_TALK)).responseCode)
+        assertTrue("talk_${WebServer.MAX_TALK}" in events)
+        assertEquals(413, get("/api/client-event", body = "x".repeat(5000)).responseCode)
+        assertArrayEquals(byteArrayOf(0xF6.toByte(), 0xFF.toByte()), Mic.halve(byteArrayOf(0xEC.toByte(), 0xFF.toByte(), 0, 0))) // -20 and 0
+    }
+
+    @Test fun cameraLinksOnlyFromTailscale() {
+        val t = "a".repeat(64)
+        val c = Cameras.parse("http://100.91.0.7:8090/viewer?token=$t")!!
+        assertEquals(listOf("100.91.0.7", 8090, t), listOf(c.host, c.port, c.token))
+        for (bad in listOf("http://8.8.8.8:8090/viewer?token=$t", "http://192.168.1.2:8090/viewer?token=$t", "http://100.200.0.1:8090/viewer?token=$t",
+            "http://100.91.0.999:8090/viewer?token=$t", "https://evil.example/viewer?token=$t", "http://100.91.0.7:8090/viewer", "http://100.91.0.7:8090@evil.example/?token=$t", "halo"))
+            assertNull(bad, Cameras.parse(bad))
+    }
+
+    @Test fun remoteCameraTalksToServer() {
+        val c = Camera("x", "127.0.0.1", port, token)
+        assertNull(c.frame(0))
+        frames.put(byteArrayOf(9, 8), "h", true)
+        assertArrayEquals(byteArrayOf(9, 8), c.frame(0)!!.jpeg)
+        c.record(true); c.talk(ByteArray(640))
+        assertTrue(events.containsAll(listOf("rec_true", "talk_640")))
+        assertEquals("7", c.recordings().getJSONObject(0).getString("id"))
+        assertEquals(12, c.audio().second.readBytes().size)
+        assertThrows(Camera.Rejected::class.java) { Camera("x", "127.0.0.1", port, "b".repeat(64)).status() }
+    }
+
+    @Test fun qrRoundTrip() {
+        val link = "http://100.91.0.7:8090/viewer?token=" + "0f".repeat(32)
+        val m = com.google.zxing.qrcode.QRCodeWriter().encode(link, com.google.zxing.BarcodeFormat.QR_CODE, 640, 640)
+        val px = IntArray(640 * 640) { if (m.get(it % 640, it / 640)) 0xFF000000.toInt() else -1 }
+        assertEquals(link, Qr.read(px, 640, 640))
+        assertNull(Qr.read(IntArray(640 * 640) { -1 }, 640, 640))
     }
 
     @Test fun yuvConversionWithStrides() {

@@ -13,7 +13,11 @@ object Settings {
     fun front(c: Context) = prefs(c).getBoolean("front", false)
     fun setFront(c: Context, v: Boolean) = prefs(c).edit().putBoolean("front", v).apply()
 
-    /** Record sound with the video (also needs the microphone permission). */
+    /** The app opens on the watch screen when that was used last. */
+    fun watching(c: Context) = prefs(c).getBoolean("watching", false)
+    fun setWatching(c: Context, v: Boolean) = prefs(c).edit().putBoolean("watching", v).apply()
+
+    /** Sound in recordings and for live listeners (also needs the microphone permission). */
     fun sound(c: Context) = prefs(c).getBoolean("sound", true)
     fun setSound(c: Context, v: Boolean) = prefs(c).edit().putBoolean("sound", v).apply()
 
