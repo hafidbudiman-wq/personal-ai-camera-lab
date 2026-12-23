@@ -31,7 +31,8 @@ class Frames(private val gapMs: Long = 3000, private val event: (String, String)
         if (prev != null) {
             val gap = now - prev.tsMs
             longestGapMs = maxOf(longestGapMs, gap)
-            if (!screenOn && !prev.screenOn) {
+            // A pause that starts or ends with the screen off counts too, or the switch itself would hide it.
+            if (!screenOn || !prev.screenOn) {
                 offMs += gap
                 offLongestGapMs = maxOf(offLongestGapMs, gap)
             }

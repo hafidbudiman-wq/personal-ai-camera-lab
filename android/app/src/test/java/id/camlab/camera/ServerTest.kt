@@ -94,7 +94,7 @@ class ServerTest {
         val f = Frames { k, _ -> events.add(k) }
         val j = byteArrayOf(1)
         f.put(j, "a", true, 0); f.put(j, "b", false, 100); f.put(j, "c", false, 300); f.checkGap(5000); f.put(j, "d", false, 6300); f.put(j, "e", true, 6400)
-        assertEquals(3, f.offFrames); assertEquals(6200, f.offMs); assertEquals(6000, f.offLongestGapMs); assertEquals(1, f.gaps)
+        assertEquals(3, f.offFrames); assertEquals(6400, f.offMs); assertEquals(6000, f.offLongestGapMs); assertEquals(1, f.gaps)
         assertTrue(events.containsAll(listOf("gap_start", "gap_end")))
     }
 }

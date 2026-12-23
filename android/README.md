@@ -12,6 +12,8 @@ Cara pakai: pasang APK → **Nyalakan kamera** → izinkan kamera → nyalakan T
 
 Tes layar mati: tekan Nyalakan kamera, matikan layar 10 menit, buka lagi. Aplikasi menampilkan lama layar mati, jumlah frame, dan jeda terlama.
 
+Update: aplikasi mengecek `version.json` di branch `apk` saat dibuka (paling sering tiap 30 menit), atau lewat *Pengaturan → Cek update*. Kalau ada versi baru muncul kartu **Update**: APK diunduh, dicek SHA-256-nya, lalu Android minta konfirmasi pasang. Android hanya menerima APK dengan kunci yang sama. Kamera berhenti saat update, jadi harus dinyalakan lagi.
+
 ## Build
 
 Butuh JDK 17+, Gradle 8.14, dan Android SDK 35 (`android/local.properties` berisi `sdk.dir=...`).
@@ -22,3 +24,9 @@ cd android && gradle testDebugUnitTest assembleDebug
 ```
 
 APK rilis ditandatangani dengan kunci di luar repo: `CAMLAB_SIGNING=/path/signing.properties gradle assembleRelease`.
+
+Terbitkan versi baru (naikkan `versionCode` dulu, build, lalu):
+
+```bash
+bash bin/publish-apk.sh "Catatan singkat versi ini"
+```

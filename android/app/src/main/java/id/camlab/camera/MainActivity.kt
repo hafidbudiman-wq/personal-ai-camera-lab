@@ -15,6 +15,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.view.Surface
 import android.view.View
 import android.view.WindowManager
@@ -26,11 +27,15 @@ import android.widget.Toast
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
 import java.util.Locale
+import kotlin.concurrent.thread
 
 class MainActivity : Activity() {
     private val ui = Handler(Looper.getMainLooper())
     private var shownSeq = 0L
     private var openWhenReady: String? = null
+    private var update: Update.Info? = null
+    private var updateBusy = false
+    private var checkedAt = 0L
     private val refresh = object : Runnable { override fun run() { show(); ui.postDelayed(this, 200) } }
 
     override fun onCreate(state: Bundle?) {
@@ -51,6 +56,8 @@ class MainActivity : Activity() {
         }
         tap(R.id.battery) { askBattery() }
         tap(R.id.token) { confirmRotate() }
+        tap(R.id.update) { installUpdate() }
+        tap(R.id.check_update) { checkUpdate(manual = true) }
         labels()
     }
 
@@ -66,7 +73,7 @@ class MainActivity : Activity() {
         }
     }
 
-    override fun onResume() { super.onResume(); labels(); ui.post(refresh) }
+    override fun onResume() { super.onResume(); labels(); ui.post(refresh); checkUpdate(manual = false) }
     override fun onPause() { ui.removeCallbacks(refresh); super.onPause() }
 
     /** Starts the camera first when it is off; show() opens the page once the server listens. */
@@ -173,6 +180,60 @@ class MainActivity : Activity() {
             .setNegativeButton("Batal", null)
             .setPositiveButton("Ganti") { _, _ -> CameraService.stop(this); Settings.rotateToken(this); toast("Token baru dibuat. Nyalakan kamera lagi.") }
             .show()
+    }
+
+    /** Quiet check at most every 30 minutes; [manual] also reports "up to date" and errors. */
+    private fun checkUpdate(manual: Boolean) {
+        val now = SystemClock.elapsedRealtime()
+        if (updateBusy || (!manual && checkedAt != 0L && now - checkedAt < 30 * 60_000)) return
+        updateBusy = true
+        if (manual) text(R.id.check_update_value).text = "Mengecek…"
+        thread {
+            val r = runCatching { Update.latest() }
+            ui.post {
+                updateBusy = false
+                if (isDestroyed) return@post
+                val found = r.getOrNull()
+                if (found != null) checkedAt = now
+                update = found?.takeIf { it.versionCode > BuildConfig.VERSION_CODE } ?: update
+                showUpdate()
+                text(R.id.check_update_value).text = when {
+                    update != null -> "Ada ${update?.versionName}"
+                    found != null -> "Sudah terbaru"
+                    else -> ""
+                }
+                if (manual && found == null) toast("Tidak bisa cek update. Pastikan HP ada internet.")
+            }
+        }
+    }
+
+    private fun showUpdate() {
+        val u = update ?: return
+        findViewById<View>(R.id.update).visibility = View.VISIBLE
+        text(R.id.update_title).text = "Versi ${u.versionName} tersedia"
+        text(R.id.update_notes).apply { text = u.notes; visibility = if (u.notes.isEmpty()) View.GONE else View.VISIBLE }
+        text(R.id.update_action).text = "Update"
+    }
+
+    private fun installUpdate() {
+        val u = update ?: return
+        if (updateBusy) return
+        if (!packageManager.canRequestPackageInstalls()) {
+            toast("Izinkan CamLab memasang aplikasi, lalu kembali dan tekan Update lagi.")
+            startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+            return
+        }
+        updateBusy = true
+        val app = applicationContext
+        thread {
+            val r = runCatching { Update.install(app, u) { p -> ui.post { if (!isDestroyed) text(R.id.update_action).text = "$p%" } } }
+            ui.post {
+                updateBusy = false
+                if (isDestroyed) return@post
+                showUpdate()
+                r.exceptionOrNull()?.let { toast("Update gagal: ${it.message ?: "tidak ada koneksi"}") }
+            }
+        }
     }
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()

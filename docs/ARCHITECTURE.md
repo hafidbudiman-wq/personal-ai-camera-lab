@@ -244,3 +244,12 @@ flowchart LR
 Benda dicatat **muncul** setelah terlihat di 3 frame berturut-turut, dan **hilang** setelah 3 detik tidak terlihat, supaya hasil yang berkedip tidak membanjiri log (`client_detect_on` / `client_detect_off`).
 
 Layar AI di HP kamera butuh layar menyala. Dengan layar mati, kamera + server tetap jalan, dan analisanya dilakukan dari HP lain.
+
+**Update aplikasi:** saat dibuka, aplikasi membaca `version.json` di branch `apk`. Kalau ada versi baru muncul tombol **Update**.
+
+```mermaid
+flowchart LR
+  G["GitHub branch apk<br/>version.json + CamLab.apk"] --> C{"versi lebih baru?"}
+  C -- "tidak" --> N["Sudah terbaru"]
+  C -- "ya" --> U["Tombol Update"] --> H["Unduh + cek SHA-256"] --> I["Android cek tanda tangan<br/>dan minta konfirmasi"]
+```
