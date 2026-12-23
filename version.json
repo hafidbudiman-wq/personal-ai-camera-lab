@@ -1,6 +1,6 @@
 {
-  "versionCode": 3,
-  "versionName": "0.3.1",
-  "sha256": "9ca634e0a2d2ea6743d71482358598b5d818bcdcff268a4aaded61a22e463303",
-  "notes": "Kamera, Gerakan, dan Benda jadi satu layar"
+  "versionCode": 5,
+  "versionName": "0.5.0",
+  "sha256": "2039248f60af15aa7f906811b0572688d94c22d1ba73fb293b153200f1d85804",
+  "notes": "Rekam video + suara, menu Lihat kamera, dengar suara langsung, dan bicara dari HP lain"
 }
