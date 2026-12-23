@@ -25,6 +25,11 @@ export function count(labels) {
   return [...c].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 }
 
+/** Tebakan ragu yang kotaknya menutupi hampir seluruh gambar biasanya salah (jendela, dinding). */
+export function plausible(box, score, width, height) {
+  return score >= 0.6 || (box.width * box.height) / (width * height) < 0.85;
+}
+
 /** Benda "muncul" setelah terlihat di 3 frame berturut-turut dan "hilang" setelah 3 dtk tidak terlihat (anti kedip). */
 export class Presence {
   constructor(minHits = 3, goneMs = 3000) { this.minHits = minHits; this.goneMs = goneMs; this.seen = new Map(); }

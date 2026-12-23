@@ -1,5 +1,5 @@
 // Halaman Deteksi Benda: EfficientDet-Lite0 (MediaPipe, lokal di browser), 80 jenis benda sehari-hari.
-import { NAMES, FILTERS, count, Presence } from "/static/objects.js";
+import { NAMES, FILTERS, count, plausible, Presence } from "/static/objects.js";
 import { $, setText, clientEvent, say, voiceButton, showDevice, loadTask, runOnFrame, showAge, frameLoop } from "/static/vision.js";
 
 const view = $("view"), vctx = view.getContext("2d");
@@ -34,7 +34,8 @@ async function onFrame(blob, ageMs) {
   const min = Number($("score").value), only = FILTERS[$("filter").value];
   const found = res.detections
     .map((d) => ({ box: d.boundingBox, label: d.categories[0].categoryName, score: d.categories[0].score }))
-    .filter((d) => d.score >= min && NAMES[d.label] && (!only || only.includes(d.label)));
+    .filter((d) => d.score >= min && NAMES[d.label] && (!only || only.includes(d.label))
+      && plausible(d.box, d.score, view.width, view.height));
   found.forEach(drawBox);
 
   const labels = found.map((d) => d.label), counts = count(labels);

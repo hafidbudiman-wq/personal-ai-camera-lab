@@ -224,7 +224,7 @@ flowchart LR
   subgraph CAM["📱 HP kamera mana saja (APK CamLab)"]
     direction TB
     X["CameraX<br/>foreground service"] --> S["Server APK :8090<br/>frame terbaru + file model"]
-    S == "127.0.0.1" ==> W["Layar AI di HP ini<br/>Analisa · Deteksi benda"]
+    S == "127.0.0.1" ==> W["Layar utama aplikasi<br/>Kamera · Gerakan · Benda"]
   end
   subgraph LAIN["📱💻 HP lain (Chrome, scan QR)"]
     A["🏋️ /analisa"]

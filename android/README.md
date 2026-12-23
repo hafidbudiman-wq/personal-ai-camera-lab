@@ -8,7 +8,7 @@ Aplikasi Android pengganti Termux + Chrome di **HP kamera**. HP lain tetap cukup
 - Token dibuat di HP itu sendiri. QR berisi token tidak bisa di-screenshot.
 - Log ada di penyimpanan privat aplikasi, tidak keluar dari HP.
 
-Cara pakai: pasang APK → **Nyalakan kamera** → izinkan kamera → nyalakan Tailscale → **QR** → scan dari HP lain. Tanpa HP kedua: **Analisa gerakan di HP ini** atau **Deteksi benda di HP ini**.
+Cara pakai: pasang APK → **Nyalakan kamera** → izinkan kamera → nyalakan Tailscale → **QR** → scan dari HP lain. Tanpa HP kedua: pilih **Gerakan** atau **Benda** di atas gambar.
 
 Tes layar mati: tekan Nyalakan kamera, matikan layar 10 menit, buka lagi. Aplikasi menampilkan lama layar mati, jumlah frame, dan jeda terlama.
 

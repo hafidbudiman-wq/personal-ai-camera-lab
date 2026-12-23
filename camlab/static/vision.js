@@ -2,6 +2,7 @@
 export const $ = (id) => document.getElementById(id);
 const VENDOR = "/static/vendor/mediapipe";
 let voiceOn = true;
+if (new URLSearchParams(location.search).has("embed")) document.body.classList.add("embed");
 
 export function setText(id, text, cls) { const el = $(id); el.textContent = text; el.className = cls || ""; }
 export function banner(text, cls) { const b = $("banner"); b.textContent = text || ""; b.className = "banner" + (text ? " show " + cls : ""); }

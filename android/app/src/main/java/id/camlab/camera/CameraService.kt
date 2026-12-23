@@ -53,7 +53,8 @@ class CameraService : LifecycleService() {
     private val ticker = Executors.newSingleThreadScheduledExecutor()
     private var provider: ProcessCameraProvider? = null
     private var nextFrameAt = 0L
-    private var lastBind = 0L
+    @Volatile private var lastBind = 0L
+    private var restarts = 0 // in a row, without a frame in between
     private var ticks = 0
     private var cpuPercent = 0.0
     private var cpuAt = 0L
@@ -195,9 +196,14 @@ class CameraService : LifecycleService() {
             tailscaleIp = ts?.hostAddress?.takeIf { it in web.listening }
             val age = frames.checkGap()
             val sinceBind = SystemClock.elapsedRealtime() - lastBind
-            if (sinceBind > 15_000 && (age > 10_000 || frames.total == 0L)) mainExecutor.execute {
+            val noFrames = age > 10_000 || frames.total == 0L
+            if (!noFrames) restarts = 0
+            else if (sinceBind > minOf(15_000L shl restarts, 120_000L)) {
+                // Mark it here, not in bindCamera(): with a busy main thread every tick would queue another restart.
+                lastBind = SystemClock.elapsedRealtime()
+                restarts = minOf(restarts + 1, 3)
                 event("camera_restart", "Tidak ada frame > 10 dtk, kamera dibuka ulang")
-                bindCamera()
+                mainExecutor.execute(::bindCamera)
             }
             measureCpu()
             if (ticks++ % 10 == 0) metrics()

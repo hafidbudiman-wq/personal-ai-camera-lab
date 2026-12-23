@@ -32,7 +32,9 @@ import kotlin.concurrent.thread
 class MainActivity : Activity() {
     private val ui = Handler(Looper.getMainLooper())
     private var shownSeq = 0L
-    private var openWhenReady: String? = null
+    private lateinit var ai: AiView
+    private var page: String? = null // "analisa", "deteksi", or null for the plain camera
+    private var openWhenReady = false
     private var update: Update.Info? = null
     private var updateBusy = false
     private var checkedAt = 0L
@@ -41,11 +43,13 @@ class MainActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         setContentView(R.layout.main)
+        ai = AiView(this, findViewById(R.id.ai))
         findViewById<View>(R.id.preview_card).clipToOutline = true
         text(R.id.version).text = "Versi ${BuildConfig.VERSION_NAME}"
-        tap(R.id.start_stop) { if (CameraService.instance == null) begin() else CameraService.stop(this) }
-        tap(R.id.here_analisa) { openHere("analisa") }
-        tap(R.id.here_deteksi) { openHere("deteksi") }
+        tap(R.id.start_stop) { if (CameraService.instance == null) begin() else { select(null); CameraService.stop(this) } }
+        tap(R.id.tab_camera) { select(null) }
+        tap(R.id.tab_analisa) { select("analisa") }
+        tap(R.id.tab_deteksi) { select("deteksi") }
         tap(R.id.qr_analisa) { qr("analisa") }
         tap(R.id.qr_deteksi) { qr("deteksi") }
         tap(R.id.qr_viewer) { qr("viewer") }
@@ -58,6 +62,7 @@ class MainActivity : Activity() {
         tap(R.id.token) { confirmRotate() }
         tap(R.id.update) { installUpdate() }
         tap(R.id.check_update) { checkUpdate(manual = true) }
+        select(null)
         labels()
     }
 
@@ -73,14 +78,32 @@ class MainActivity : Activity() {
         }
     }
 
-    override fun onResume() { super.onResume(); labels(); ui.post(refresh); checkUpdate(manual = false) }
-    override fun onPause() { ui.removeCallbacks(refresh); super.onPause() }
+    override fun onResume() { super.onResume(); labels(); ai.resume(); ui.post(refresh); checkUpdate(manual = false) }
+    override fun onPause() { ui.removeCallbacks(refresh); ai.pause(); super.onPause() }
+    override fun onDestroy() { ai.destroy(); super.onDestroy() }
 
-    /** Starts the camera first when it is off; show() opens the page once the server listens. */
-    private fun openHere(page: String) {
-        openWhenReady = page
-        if (CameraService.instance == null) begin()
+    /** Switches what the top of the screen shows. Starts the camera when it is off; show() loads the page once the server listens. */
+    private fun select(next: String?) {
+        if (next != null && next == page) return
+        page = next
+        ai.close()
+        openWhenReady = next != null
+        for ((id, p) in listOf(R.id.tab_camera to null, R.id.tab_analisa to "analisa", R.id.tab_deteksi to "deteksi")) findViewById<View>(id).isSelected = p == next
+        findViewById<View>(R.id.ai).visibility = if (next == null) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.preview_card).visibility = if (next == null) View.VISIBLE else View.GONE
+        if (next == null) window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            if (CameraService.instance == null) begin()
+        }
     }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        @Suppress("DEPRECATION")
+        if (page != null) select(null) else super.onBackPressed()
+    }
+
 
     private fun begin() {
         val want = mutableListOf(Manifest.permission.CAMERA)
@@ -92,7 +115,7 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
         // Notifications are optional; the camera is not.
         if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) CameraService.start(this)
-        else { openWhenReady = null; toast("Izin kamera wajib. Buka Settings → Apps → CamLab → Permissions → Camera.") }
+        else { select(null); toast("Izin kamera wajib. Buka Settings → Apps → CamLab → Permissions → Camera.") }
     }
 
     private fun restartCamera() { labels(); if (CameraService.instance != null) CameraService.start(this) }
@@ -129,9 +152,9 @@ class MainActivity : Activity() {
         text(R.id.stat_off_gap).text = x?.takeIf { it.offFrames > 0 }?.let { sec(it.offLongestGapMs) } ?: "-"
         if (s == null || x == null) { showFrame(null); shownSeq = 0; return }
         status(R.id.live, String.format(Locale.US, "Langsung · %.0f FPS", x.fps()), if (x.fps() > 0) R.color.accent else R.color.warn)
-        openWhenReady?.takeIf { s.listening.isNotEmpty() }?.let {
-            openWhenReady = null
-            startActivity(Intent(this, AiActivity::class.java).putExtra(AiActivity.EXTRA_PAGE, it))
+        page?.let {
+            if (openWhenReady && s.listening.isNotEmpty()) { openWhenReady = false; ai.open(it) }
+            return
         }
         val f = x.last()
         if (f != null && f.seq != shownSeq) {
@@ -178,7 +201,7 @@ class MainActivity : Activity() {
     private fun confirmRotate() {
         AlertDialog.Builder(this).setTitle("Ganti token?").setMessage("Semua HP lain harus scan QR lagi. Kamera akan berhenti sebentar.")
             .setNegativeButton("Batal", null)
-            .setPositiveButton("Ganti") { _, _ -> CameraService.stop(this); Settings.rotateToken(this); toast("Token baru dibuat. Nyalakan kamera lagi.") }
+            .setPositiveButton("Ganti") { _, _ -> select(null); CameraService.stop(this); Settings.rotateToken(this); toast("Token baru dibuat. Nyalakan kamera lagi.") }
             .show()
     }
 

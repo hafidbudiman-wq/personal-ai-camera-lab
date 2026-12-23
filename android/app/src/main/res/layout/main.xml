@@ -21,7 +21,24 @@
             <TextView android:id="@+id/update_action" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:text="Update" android:textColor="@color/accent" android:textSize="16sp" />
         </LinearLayout>
 
-        <FrameLayout android:id="@+id/preview_card" android:layout_width="match_parent" android:layout_height="340dp" android:layout_marginTop="14dp" android:background="@drawable/card">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="52dp" android:layout_marginTop="14dp" android:background="@drawable/card" android:baselineAligned="false" android:padding="4dp">
+            <LinearLayout android:id="@+id/tab_camera" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/tab" android:gravity="center">
+                <ImageView style="@style/Icon" android:layout_width="20dp" android:layout_height="20dp" android:src="@drawable/ic_camera" android:tint="@color/tab_text" android:duplicateParentState="true" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="7dp" android:duplicateParentState="true" android:fontFamily="sans-serif-medium" android:text="Kamera" android:textColor="@color/tab_text" android:textSize="15sp" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/tab_analisa" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/tab" android:gravity="center">
+                <ImageView style="@style/Icon" android:layout_width="20dp" android:layout_height="20dp" android:src="@drawable/ic_motion" android:tint="@color/tab_text" android:duplicateParentState="true" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="7dp" android:duplicateParentState="true" android:fontFamily="sans-serif-medium" android:text="Gerakan" android:textColor="@color/tab_text" android:textSize="15sp" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/tab_deteksi" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/tab" android:gravity="center">
+                <ImageView style="@style/Icon" android:layout_width="20dp" android:layout_height="20dp" android:src="@drawable/ic_objects" android:tint="@color/tab_text" android:duplicateParentState="true" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="7dp" android:duplicateParentState="true" android:fontFamily="sans-serif-medium" android:text="Benda" android:textColor="@color/tab_text" android:textSize="15sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <FrameLayout android:id="@+id/ai" android:layout_width="match_parent" android:layout_height="510dp" android:layout_marginTop="12dp" android:visibility="gone" />
+
+        <FrameLayout android:id="@+id/preview_card" android:layout_width="match_parent" android:layout_height="340dp" android:layout_marginTop="12dp" android:background="@drawable/card">
             <ImageView android:id="@+id/backdrop" android:layout_width="match_parent" android:layout_height="match_parent" android:alpha="0.45" android:importantForAccessibility="no" android:scaleType="centerCrop" />
             <ImageView android:id="@+id/preview" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="Gambar kamera saat ini" android:scaleType="fitCenter" />
             <LinearLayout android:id="@+id/off" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:orientation="vertical">
@@ -36,26 +53,6 @@
 
         <TextView android:id="@+id/start_stop" android:layout_width="match_parent" android:layout_height="56dp" android:layout_marginTop="14dp" android:background="@drawable/primary"
             android:fontFamily="sans-serif-medium" android:gravity="center" android:textColor="@color/on_accent" android:textSize="17sp" />
-
-        <TextView style="@style/Section" android:text="Analisa di HP ini" />
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:baselineAligned="false">
-            <LinearLayout android:id="@+id/here_analisa" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
-                android:layout_marginEnd="5dp" android:background="@drawable/card_tap" android:orientation="vertical" android:padding="16dp">
-                <FrameLayout android:layout_width="44dp" android:layout_height="44dp" android:background="@drawable/badge">
-                    <ImageView style="@style/Icon" android:layout_gravity="center" android:src="@drawable/ic_motion" />
-                </FrameLayout>
-                <TextView style="@style/Title" android:layout_marginTop="14dp" android:text="Analisa gerakan" />
-                <TextView style="@style/Sub" android:text="Hitung repetisi dan koreksi posisi" />
-            </LinearLayout>
-            <LinearLayout android:id="@+id/here_deteksi" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
-                android:layout_marginStart="5dp" android:background="@drawable/card_tap" android:orientation="vertical" android:padding="16dp">
-                <FrameLayout android:layout_width="44dp" android:layout_height="44dp" android:background="@drawable/badge">
-                    <ImageView style="@style/Icon" android:layout_gravity="center" android:src="@drawable/ic_objects" />
-                </FrameLayout>
-                <TextView style="@style/Title" android:layout_marginTop="14dp" android:text="Deteksi benda" />
-                <TextView style="@style/Sub" android:text="Kenali orang, kendaraan, dan barang" />
-            </LinearLayout>
-        </LinearLayout>
 
         <TextView style="@style/Section" android:text="Buka dari HP lain" />
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:baselineAligned="false">

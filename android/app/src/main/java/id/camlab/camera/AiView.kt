@@ -3,32 +3,30 @@ package id.camlab.camera
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.graphics.Color
-import android.os.Bundle
 import android.speech.tts.TextToSpeech
-import android.view.WindowManager
+import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.FrameLayout
 import java.util.Locale
 
-/** Shows the analysis pages on the camera phone itself, from this phone's own server. */
-class AiActivity : Activity() {
-    private lateinit var web: WebView
+/** The analysis pages from this phone's own server, shown inside the main screen. */
+class AiView(private val activity: Activity, private val holder: ViewGroup) {
+    private var web: WebView? = null
     private var tts: TextToSpeech? = null
     @Volatile private var ttsReady = false
 
     @SuppressLint("SetJavaScriptEnabled") // only our own pages are ever loaded, see shouldOverrideUrlLoading
-    override fun onCreate(state: Bundle?) {
-        super.onCreate(state)
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        tts = TextToSpeech(this) { status ->
+    fun open(page: String) {
+        require(page in PAGES)
+        if (tts == null) tts = TextToSpeech(activity.applicationContext) { status ->
             if (status == TextToSpeech.SUCCESS) { tts?.language = Locale.forLanguageTag("id-ID"); ttsReady = true }
         }
-        web = WebView(this).apply {
-            setBackgroundColor(Color.BLACK)
+        val w = web ?: WebView(activity).apply {
+            setBackgroundColor(Color.TRANSPARENT)
+            isVerticalScrollBarEnabled = false
             settings.javaScriptEnabled = true
             settings.allowFileAccess = false
             settings.allowContentAccess = false
@@ -37,23 +35,22 @@ class AiActivity : Activity() {
                     !request.url.toString().startsWith("$ORIGIN/")
             }
             addJavascriptInterface(Bridge(), "CamLabApp")
+            holder.addView(this, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            web = this
         }
-        setContentView(FrameLayout(this).apply { fitsSystemWindows = true; addView(web) })
-        val page = intent.getStringExtra(EXTRA_PAGE).takeIf { it in PAGES } ?: PAGES.first()
-        CookieManager.getInstance().setCookie(ORIGIN, "${WebServer.COOKIE}=${Auth(Settings.token(this)).cookie}; Path=/; HttpOnly; SameSite=Lax") {
-            if (!isDestroyed) web.loadUrl("$ORIGIN/$page")
-        }
+        val cookie = "${WebServer.COOKIE}=${Auth(Settings.token(activity)).cookie}; Path=/; HttpOnly; SameSite=Lax"
+        CookieManager.getInstance().setCookie(ORIGIN, cookie) { if (web === w) w.loadUrl("$ORIGIN/$page?embed=1") }
     }
 
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
-        @Suppress("DEPRECATION")
-        if (web.canGoBack()) web.goBack() else super.onBackPressed()
+    /** Destroys the page, so no analysis keeps running in the background. */
+    fun close() {
+        web?.let { web = null; holder.removeView(it); it.destroy() }
+        tts?.stop()
     }
 
-    override fun onResume() { super.onResume(); web.onResume() }
-    override fun onPause() { web.onPause(); super.onPause() }
-    override fun onDestroy() { tts?.shutdown(); web.destroy(); super.onDestroy() }
+    fun resume() { web?.onResume() }
+    fun pause() { web?.onPause() }
+    fun destroy() { close(); tts?.shutdown(); tts = null }
 
     private inner class Bridge {
         @JavascriptInterface fun say(text: String) {
@@ -62,7 +59,6 @@ class AiActivity : Activity() {
     }
 
     companion object {
-        const val EXTRA_PAGE = "page"
         val PAGES = listOf("analisa", "deteksi")
         private const val ORIGIN = "http://127.0.0.1:${CameraService.PORT}"
     }
