@@ -25,13 +25,6 @@ import android.os.PowerManager
 import android.os.Process
 import android.os.SystemClock
 import android.util.Log
-import android.util.Size
-import androidx.camera.core.CameraSelector
-import androidx.camera.core.ImageAnalysis
-import androidx.camera.core.ImageProxy
-import androidx.camera.core.resolutionselector.ResolutionSelector
-import androidx.camera.core.resolutionselector.ResolutionStrategy
-import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.lifecycle.LifecycleService
 import org.json.JSONArray
 import org.json.JSONObject
@@ -44,7 +37,7 @@ import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
-/** Camera + web server in a foreground service, so both keep running with the screen off. */
+/** Picture source (this phone's camera or a CCTV) + web server in a foreground service, so both keep running with the screen off. */
 class CameraService : LifecycleService() {
     private val log = ArrayDeque<JSONObject>()
     val frames = Frames { k, m -> event(k, m) }
@@ -52,21 +45,20 @@ class CameraService : LifecycleService() {
     private lateinit var power: PowerManager
     private lateinit var wake: PowerManager.WakeLock
     private var wifi: WifiManager.WifiLock? = null
-    private val cameraThread = Executors.newSingleThreadExecutor()
-    private val mic = Mic { Settings.sound(this) && micGranted() }
+    private val mic = Mic(::soundOn)
     private val speaker by lazy { Speaker(this, ::event) }
     val recorder = Recorder(this, mic) { k, m -> event(k, m); if (k == "record_start" || k == "record_stop") notifyState() }
     private val ticker = Executors.newSingleThreadScheduledExecutor()
-    private var provider: ProcessCameraProvider? = null
-    private var nextFrameAt = 0L
-    @Volatile private var lastBind = 0L
-    private var restarts = 0 // in a row, without a frame in between
+    /** Chosen when the service starts and kept until it stops; null before that. */
+    @Volatile private var source: VideoSource? = null
+    private val fromCctv by lazy { Settings.cctv(this) }
     private var ticks = 0
     private var cpuPercent = 0.0
     private var cpuAt = 0L
     private var cpuUsed = 0L
     private val startedAt = SystemClock.elapsedRealtime()
-    @Volatile var error: String? = null; private set
+    val error get() = source?.problem
+    val kind get() = source?.kind
     @Volatile var tailscaleIp: String? = null; private set
     val listening get() = if (::web.isInitialized) web.listening else emptyList()
 
@@ -94,7 +86,7 @@ class CameraService : LifecycleService() {
                         ready()
                         event("listen_audio", "Ada yang mendengarkan suara")
                         // The setting can change while somebody listens.
-                        while (instance === this@CameraService && Settings.sound(this@CameraService)) {
+                        while (instance === this@CameraService && soundOn()) {
                             write(Mic.halve(chunk.pcm))
                             chunk = feed.next(3000) ?: break
                         }
@@ -109,7 +101,9 @@ class CameraService : LifecycleService() {
         super.onStartCommand(intent, flags, startId)
         if (intent?.action == ACTION_STOP) { stopSelf(); return START_NOT_STICKY }
         try {
-            if (Build.VERSION.SDK_INT >= 30) startForeground(1, notification(),
+            // A CCTV needs neither this phone's camera nor its microphone.
+            if (fromCctv && Build.VERSION.SDK_INT >= 29) startForeground(1, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+            else if (Build.VERSION.SDK_INT >= 30) startForeground(1, notification(),
                 // Android only lets a background service use the microphone when it was started with this type.
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA or if (micGranted()) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0)
             else startForeground(1, notification())
@@ -127,7 +121,10 @@ class CameraService : LifecycleService() {
             event("start", "CamLab APK ${BuildConfig.VERSION_NAME} mulai")
             ticker.scheduleWithFixedDelay(::tick, 0, 1, TimeUnit.SECONDS)
         }
-        bindCamera()
+        val s = source ?: newSource()
+        if (s == null) { event("cctv_missing", "Data CCTV belum diisi"); stopSelf(); return START_NOT_STICKY }
+        source = s
+        s.open()
         return START_NOT_STICKY
     }
 
@@ -135,77 +132,36 @@ class CameraService : LifecycleService() {
         if (instance === this) instance = null
         event("stop", "CamLab berhenti")
         ticker.shutdownNow()
-        provider?.unbindAll()
+        source?.close()
         web.stop()
         speaker.closeIfIdle(force = true)
         recorder.shutdown()
-        cameraThread.shutdown()
         if (wake.isHeld) wake.release()
         wifi?.let { if (it.isHeld) it.release() }
         super.onDestroy()
     }
 
-    // ---- camera
-
-    /** Main thread only (CameraX requirement). */
-    private fun bindCamera() {
-        lastBind = SystemClock.elapsedRealtime()
-        val future = ProcessCameraProvider.getInstance(this)
-        future.addListener({
-            if (instance !== this) return@addListener
-            try {
-                val p = future.get().also { provider = it }
-                val analysis = ImageAnalysis.Builder()
-                    .setResolutionSelector(ResolutionSelector.Builder().setResolutionStrategy(
-                        ResolutionStrategy(Size(1280, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)).build())
-                    .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
-                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                    .setTargetRotation(Settings.rotation(this))
-                    .build()
-                analysis.setAnalyzer(cameraThread, ::onImage)
-                p.unbindAll()
-                val front = Settings.front(this)
-                p.bindToLifecycle(this, if (front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA, analysis)
-                error = null
-                event("camera_start", "Kamera ${if (front) "depan" else "belakang"} dibuka")
-            } catch (e: Exception) {
-                Log.e(TAG, "bindCamera", e)
-                error = "Kamera gagal dibuka: ${e.message}"
-                event("camera_error", error!!)
-            }
-        }, mainExecutor)
-    }
+    // ---- pictures
 
     private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; typeface = Typeface.MONOSPACE }
     private val labelBg = Paint().apply { color = 0x99000000.toInt() }
     private val clock = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
 
-    private fun onImage(image: ImageProxy) = image.use {
-        val t = SystemClock.elapsedRealtime()
-        if (t < nextFrameAt) return@use
-        nextFrameAt = maxOf(nextFrameAt + FRAME_MS, t + FRAME_MS / 2)
-        try {
-            val upright = rotate(it.toBitmap(), it.imageInfo.rotationDegrees)
-            val hash = hash(upright)
-            val now = System.currentTimeMillis()
-            val text = "#${frames.nextSeq()}  ${clock.format(Date(now))}"
-            label.textSize = upright.height / 40f
-            Canvas(upright).apply {
-                val y = upright.height - 14f
-                drawRect(8f, y - label.textSize - 4, 24f + label.measureText(text), y + 8, labelBg)
-                drawText(text, 16f, y, label)
-            }
-            val out = ByteArrayOutputStream(100_000)
-            upright.compress(Bitmap.CompressFormat.JPEG, 70, out)
-            frames.put(out.toByteArray(), hash, power.isInteractive, now)
-            recorder.feed(upright)
-        } catch (e: Exception) { Log.e(TAG, "onImage", e) }
-    }
-
-    private fun rotate(b: Bitmap, deg: Int): Bitmap {
-        val m = android.graphics.Matrix().apply { postRotate(deg.toFloat()) }
-        val r = if (deg == 0) b else Bitmap.createBitmap(b, 0, 0, b.width, b.height, m, false)
-        return if (r.isMutable) r else r.copy(Bitmap.Config.ARGB_8888, true)
+    /** Every picture of every source comes through here, one at a time. [picture] is upright and mutable. */
+    private fun onPicture(picture: Bitmap) {
+        val hash = hash(picture)
+        val now = System.currentTimeMillis()
+        val text = "#${frames.nextSeq()}  ${clock.format(Date(now))}"
+        label.textSize = picture.height / 40f
+        Canvas(picture).apply {
+            val y = picture.height - 14f
+            drawRect(8f, y - label.textSize - 4, 24f + label.measureText(text), y + 8, labelBg)
+            drawText(text, 16f, y, label)
+        }
+        val out = ByteArrayOutputStream(100_000)
+        picture.compress(Bitmap.CompressFormat.JPEG, 70, out)
+        frames.put(out.toByteArray(), hash, power.isInteractive, now)
+        recorder.feed(picture)
     }
 
     /** 16x9 average hash of the picture, before the clock is drawn on it. */
@@ -231,16 +187,7 @@ class CameraService : LifecycleService() {
             tailscaleIp = ts?.hostAddress?.takeIf { it in web.listening }
             speaker.closeIfIdle()
             val age = frames.checkGap()
-            val sinceBind = SystemClock.elapsedRealtime() - lastBind
-            val noFrames = age > 10_000 || frames.total == 0L
-            if (!noFrames) restarts = 0
-            else if (sinceBind > minOf(15_000L shl restarts, 120_000L)) {
-                // Mark it here, not in bindCamera(): with a busy main thread every tick would queue another restart.
-                lastBind = SystemClock.elapsedRealtime()
-                restarts = minOf(restarts + 1, 3)
-                event("camera_restart", "Tidak ada frame > 10 dtk, kamera dibuka ulang")
-                mainExecutor.execute(::bindCamera)
-            }
+            source?.check(noFrames = age > 10_000 || frames.total == 0L)
             measureCpu()
             if (ticks++ % 10 == 0) metrics()
         } catch (e: Exception) { Log.e(TAG, "tick", e) }
@@ -274,7 +221,8 @@ class CameraService : LifecycleService() {
                 .put("last", JSONObject().put("visibility", f?.let { if (it.screenOn) "visible" else "hidden" })))
             .put("recording", JSONObject().put("on", recorder.wanted).put("seconds", recorder.seconds).put("finished", recorder.finished)
                 .put("error", recorder.error))
-            .put("audio", JSONObject().put("mic", Settings.sound(this) && micGranted()))
+            .put("source", JSONObject().put("kind", kind).put("problem", error))
+            .put("audio", JSONObject().put("mic", soundOn()))
             .put("system", JSONObject().put("battery", battery())
                 .put("memory", JSONObject().put("available_mb", m.availMem shr 20).put("total_mb", m.totalMem shr 20))
                 .put("server_cpu_percent", Math.round(cpuPercent * 10) / 10.0))
@@ -309,10 +257,16 @@ class CameraService : LifecycleService() {
             .createNotificationChannel(NotificationChannel("camera", "Kamera aktif", NotificationManager.IMPORTANCE_LOW))
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val stop = PendingIntent.getService(this, 1, Intent(this, CameraService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)
-        return Notification.Builder(this, "camera").setSmallIcon(R.drawable.ic_stat).setContentTitle(if (recorder.wanted) "CamLab: sedang merekam" else "CamLab: kamera aktif")
+        return Notification.Builder(this, "camera").setSmallIcon(R.drawable.ic_stat).setContentTitle(if (recorder.wanted) "CamLab: sedang merekam" else if (fromCctv) "CamLab: CCTV aktif" else "CamLab: kamera aktif")
             .setContentText("Tetap jalan walau layar mati").setContentIntent(open).setOngoing(true)
             .addAction(Notification.Action.Builder(null, "Stop", stop).build()).build()
     }
+
+    private fun newSource(): VideoSource? =
+        if (fromCctv) IpCam.load(this)?.let { IpCamera(this, it, ::event, ::onPicture) } else PhoneCamera(this, ::event, ::onPicture)
+
+    /** Never with a CCTV: this phone's microphone hears another room than the picture shows. */
+    private fun soundOn() = !fromCctv && Settings.sound(this) && micGranted()
 
     private fun micGranted() = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
@@ -322,9 +276,8 @@ class CameraService : LifecycleService() {
 
     companion object {
         const val TAG = "CamLab"
-        const val PORT = 8090 // not 8080, so it can run next to the Termux version
+        const val PORT = BuildConfig.PORT
         const val ACTION_STOP = "id.camlab.camera.STOP"
-        private const val FRAME_MS = 100L
         @Volatile var instance: CameraService? = null; private set
 
         fun start(c: Context) = c.startForegroundService(Intent(c, CameraService::class.java))

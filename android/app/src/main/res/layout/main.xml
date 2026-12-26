@@ -44,7 +44,7 @@
             <ImageView android:id="@+id/preview" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="Gambar kamera saat ini" android:scaleType="fitCenter" />
             <LinearLayout android:id="@+id/off" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:orientation="vertical">
                 <ImageView style="@style/Icon" android:layout_width="52dp" android:layout_height="52dp" android:src="@drawable/ic_camera" android:tint="@color/muted" />
-                <TextView style="@style/Title" android:layout_marginTop="10dp" android:gravity="center" android:text="Kamera mati" />
+                <TextView style="@style/Title" android:layout_marginTop="10dp" android:id="@+id/off_title" android:gravity="center" android:text="Kamera mati" />
                 <TextView style="@style/Sub" android:gravity="center" android:text="Tekan tombol di bawah untuk menyalakan" />
             </LinearLayout>
             <TextView android:id="@+id/live" style="@style/Pill" android:layout_margin="12dp" android:drawableStart="@drawable/dot" android:drawablePadding="8dp" />
@@ -59,6 +59,16 @@
             </LinearLayout>
             <TextView android:id="@+id/start_stop" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/primary"
                 android:fontFamily="sans-serif-medium" android:gravity="center" android:textColor="@color/on_accent" android:textSize="17sp" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/cctv" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:background="@drawable/card_tap"
+            android:gravity="center_vertical" android:minHeight="64dp" android:paddingStart="16dp" android:paddingTop="10dp" android:paddingEnd="12dp" android:paddingBottom="10dp">
+            <ImageView style="@style/Icon" android:src="@drawable/ic_camera" />
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="14dp" android:layout_weight="1" android:orientation="vertical">
+                <TextView style="@style/Title" android:text="CCTV (IP camera)" />
+                <TextView android:id="@+id/cctv_note" style="@style/Sub" />
+            </LinearLayout>
+            <ImageView style="@style/Icon" android:layout_width="20dp" android:layout_height="20dp" android:src="@drawable/ic_chevron" android:tint="@color/muted" />
         </LinearLayout>
 
         <TextView style="@style/Section" android:text="Buka dari HP lain" />

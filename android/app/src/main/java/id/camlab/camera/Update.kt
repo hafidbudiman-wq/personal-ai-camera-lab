@@ -29,6 +29,9 @@ object Update {
         return Info(o.getInt("versionCode"), o.getString("versionName").take(20), sha, o.optString("notes").take(300))
     }
 
+    /** A preview build is installed next to the real app, which these updates belong to. */
+    val available get() = BuildConfig.BUILD_TYPE != "preview"
+
     /** Blocking. The latest published version, whether or not it is newer than this one. */
     fun latest(): Info = open("version.json") { c, i -> if (c.contentLengthLong > 10_000) throw IOException("version.json") else parse(String(i.readBytes())) }
 

@@ -65,9 +65,11 @@ class MainActivity : Activity() {
             val order = listOf(Surface.ROTATION_0, Surface.ROTATION_90, Surface.ROTATION_270)
             Settings.setRotation(this, order[(order.indexOf(Settings.rotation(this)) + 1) % order.size]); restartCamera()
         }
+        tap(R.id.cctv) { startActivity(Intent(this, IpCameraActivity::class.java)) }
         tap(R.id.battery) { askBattery() }
         tap(R.id.token) { confirmRotate() }
         tap(R.id.update) { installUpdate() }
+        view(R.id.check_update).showIf(Update.available)
         tap(R.id.check_update) { checkUpdate(manual = true) }
         select(null)
         labels()
@@ -108,12 +110,13 @@ class MainActivity : Activity() {
 
     private fun record() {
         val r = CameraService.instance?.recorder ?: return
-        if (!r.wanted && Settings.sound(this) && !micGranted()) requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), ASK_MIC_AND_RECORD)
+        if (!r.wanted && !Settings.cctv(this) && Settings.sound(this) && !micGranted()) requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), ASK_MIC_AND_RECORD)
         else r.set(!r.wanted)
     }
 
     private fun begin() {
-        val want = mutableListOf(Manifest.permission.CAMERA)
+        val want = mutableListOf<String>()
+        if (!Settings.cctv(this)) want += Manifest.permission.CAMERA
         if (Build.VERSION.SDK_INT >= 33) want += Manifest.permission.POST_NOTIFICATIONS
         val missing = want.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
         if (missing.isEmpty()) CameraService.start(this) else requestPermissions(missing.toTypedArray(), 1)
@@ -131,7 +134,7 @@ class MainActivity : Activity() {
             return
         }
         // Notifications are optional; the camera is not.
-        if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) CameraService.start(this)
+        if (Settings.cctv(this) || checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) CameraService.start(this)
         else { select(null); toast("Izin kamera wajib. Buka Settings → Apps → CamLab → Permissions → Camera.") }
     }
 
@@ -142,6 +145,10 @@ class MainActivity : Activity() {
         text(R.id.orientation_value).text = when (Settings.rotation(this)) {
             Surface.ROTATION_90 -> "Tidur, miring kiri"; Surface.ROTATION_270 -> "Tidur, miring kanan"; else -> "Berdiri"
         }
+        val cctv = Settings.cctv(this)
+        for (id in listOf(R.id.lens, R.id.orientation, R.id.sound)) view(id).showIf(!cctv) // these only concern this phone's camera
+        text(R.id.cctv_note).text = if (cctv) "Sedang jadi sumber gambar" else "Pakai CCTV di Wi-Fi rumah"
+        text(R.id.off_title).text = if (cctv) "CCTV belum disambungkan" else "Kamera mati"
         text(R.id.sound_value).text = if (Settings.sound(this) && micGranted()) "Nyala" else "Mati"
         text(R.id.battery_value).text = if (batteryAllowed()) "Diizinkan" else "Belum diizinkan"
     }
@@ -150,7 +157,7 @@ class MainActivity : Activity() {
         val s = CameraService.instance
         val on = s != null
         text(R.id.start_stop).apply {
-            text = if (on) "Matikan" else "Nyalakan kamera"
+            text = if (on) "Matikan" else if (Settings.cctv(this@MainActivity)) "Sambungkan CCTV" else "Nyalakan kamera"
             setTextColor(getColor(if (on) R.color.danger else R.color.on_accent))
             if (tag != on) { tag = on; setBackgroundResource(if (on) R.drawable.card_tap else R.drawable.primary) }
         }
@@ -253,7 +260,7 @@ class MainActivity : Activity() {
     /** Quiet check at most every 30 minutes; [manual] also reports "up to date" and errors. */
     private fun checkUpdate(manual: Boolean) {
         val now = SystemClock.elapsedRealtime()
-        if (updateBusy || (!manual && checkedAt != 0L && now - checkedAt < 30 * 60_000)) return
+        if (!Update.available || updateBusy || (!manual && checkedAt != 0L && now - checkedAt < 30 * 60_000)) return
         updateBusy = true
         if (manual) text(R.id.check_update_value).text = "Mengecek…"
         thread {

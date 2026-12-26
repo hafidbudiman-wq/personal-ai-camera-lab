@@ -50,7 +50,7 @@ class WatchActivity : Activity() {
         tap(R.id.forget) { confirmForget() }
         setUpTalk()
         text(R.id.listen_text).text = "Dengar suara"
-        thread {
+        if (Update.available) thread {
             val u = runCatching { Update.latest() }.getOrNull() ?: return@thread
             if (u.versionCode > BuildConfig.VERSION_CODE) ui.post { if (!isDestroyed) text(R.id.update_hint).apply { text = "Versi ${u.versionName} tersedia · Update"; showIf(true) } }
         }
@@ -176,6 +176,7 @@ class WatchActivity : Activity() {
         }
         val battery = s.optJSONObject("system")?.optJSONObject("battery")?.optInt("percent", -1) ?: -1
         status(R.id.connection, if (battery >= 0) "Tersambung · baterai $battery%" else "Tersambung", R.color.accent)
+        if (s.optJSONObject("source")?.let { it.optString("kind") == "ip" && !it.isNull("problem") } == true) status(R.id.connection, "HP tersambung, CCTV putus", R.color.warn)
         hasMic = s.optJSONObject("audio")?.optBoolean("mic")
         val r = s.optJSONObject("recording")
         view(R.id.record).showIf(r != null)
