@@ -94,7 +94,7 @@ class IpPlayer(private val context: Context, private val cam: IpCam, private val
                 val mine = this
                 addListener(object : Player.Listener {
                     override fun onPlayerError(e: PlaybackException) { if (player === mine) failed(explain(e), refused(e)) }
-                    override fun onPlaybackStateChanged(s: Int) { if (s == Player.STATE_ENDED && player === mine) failed("CCTV menghentikan siaran.", false) }
+                    override fun onPlaybackStateChanged(s: Int) { if (s == Player.STATE_ENDED && player === mine) failed("Gambar CCTV berhenti.", false) }
                     override fun onVideoSizeChanged(v: VideoSize) { if (v.width > 0 && v.height > 0) onSize(v.width, v.height) }
                 })
                 setVideoFrameMetadataListener { _, _, _, _ -> stats.frame(now()) } // playback thread

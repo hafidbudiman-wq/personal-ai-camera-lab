@@ -13,6 +13,7 @@ import android.view.Surface
 import android.view.TextureView
 import android.view.View
 import android.view.WindowManager
+import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import java.util.Locale
 import kotlin.concurrent.thread
@@ -32,6 +33,7 @@ class IpCameraActivity : Activity() {
         super.onCreate(state)
         setContentView(R.layout.ipcamera)
         view(R.id.live_card).clipToOutline = true
+        text(R.id.password).typeface = text(R.id.user).typeface // password fields default to a typewriter font
         text(R.id.user).text = "admin"
         text(R.id.port).text = "554"
         text(R.id.path).text = IpCam.PATHS[0]
@@ -64,6 +66,7 @@ class IpCameraActivity : Activity() {
         text(R.id.use_note).text = if (used) "CamLab sekarang memakai CCTV. Tekan Sambungkan CCTV di layar utama, lalu buka dari HP lain lewat QR seperti biasa."
             else "HP ini mengambil gambar CCTV lalu meneruskannya ke HP lain lewat Tailscale. Port CCTV tidak dibuka ke internet."
         view(R.id.forget).showIf(saved != null)
+        view(R.id.form).showIf(!watching) // keeps the Stop button next to the picture
         text(R.id.watch).apply {
             text = if (watching) "Stop" else "Lihat langsung"
             setBackgroundResource(if (watching) R.drawable.card_tap else R.drawable.primary)
@@ -74,6 +77,7 @@ class IpCameraActivity : Activity() {
     /** What is in the form, saved; null (with an explanation on screen) when something is missing. */
     private fun read(): IpCam? {
         fun field(id: Int) = text(id).text.toString().trim()
+        field(R.id.path).let { if (it.isNotEmpty() && !it.startsWith("/")) text(R.id.path).text = "/$it" }
         val typed = text(R.id.password).text.toString()
         val old = saved
         // A saved password belongs to one camera and must not be sent to another address.
@@ -83,6 +87,7 @@ class IpCameraActivity : Activity() {
         val cam = IpCam(field(R.id.host), field(R.id.port).toInt(), field(R.id.path), field(R.id.user), password)
         try { IpCam.save(this, cam) } catch (e: Exception) { result("Password tidak bisa disimpan dengan aman di HP ini.", R.color.warn); return null }
         saved = cam
+        getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(view(R.id.password).windowToken, 0)
         text(R.id.password).text = ""
         labels()
         return cam
@@ -90,13 +95,11 @@ class IpCameraActivity : Activity() {
 
     private fun result(s: String, color: Int) = text(R.id.result).run { text = s; setTextColor(getColor(color)); visibility = View.VISIBLE }
 
-    /** Null when the phone has a Wi-Fi or cable connection. */
-    private fun offline(): String? {
+    private fun onWifi(): Boolean {
         val m = getSystemService(ConnectivityManager::class.java)
         @Suppress("DEPRECATION") // the replacement is a callback; this is a one-time look
-        val local = m.allNetworks.any { n -> m.getNetworkCapabilities(n)?.let {
+        return m.allNetworks.any { n -> m.getNetworkCapabilities(n)?.let {
             it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || it.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) } == true }
-        return if (local) null else "HP ini tidak tersambung ke Wi-Fi. Sambungkan dulu ke Wi-Fi yang sama dengan CCTV."
     }
 
     // ---- test
@@ -104,7 +107,6 @@ class IpCameraActivity : Activity() {
     private fun test() {
         if (testing) return
         val cam = read() ?: return
-        offline()?.let { return result(it, R.color.warn) }
         testing = true
         result("Mengetes…", R.color.muted)
         thread {
@@ -116,7 +118,9 @@ class IpCameraActivity : Activity() {
                     text(R.id.path).text = r.path
                     saved = cam.at(r.path).also { IpCam.save(this, it) }
                 }
-                result(words(r), if (r.outcome == RtspProbe.Outcome.OK) R.color.accent else R.color.warn)
+                // Only a hint after a failure: a phone that is itself the hotspot has no Wi-Fi connection either.
+                val hint = if (r.outcome == RtspProbe.Outcome.UNREACHABLE && !onWifi()) "HP ini tidak tersambung ke Wi-Fi. Sambungkan dulu ke Wi-Fi yang sama dengan CCTV." else null
+                result(hint ?: words(r), if (r.outcome == RtspProbe.Outcome.OK) R.color.accent else R.color.warn)
             }
         }
     }
@@ -126,7 +130,6 @@ class IpCameraActivity : Activity() {
     private fun beginWatch() {
         if (CameraService.instance?.kind == "ip") return result("CCTV ini sedang dipakai di layar utama. Lihat di sana, atau matikan dulu.", R.color.warn)
         read() ?: return
-        offline()?.let { return result(it, R.color.warn) }
         view(R.id.result).showIf(false)
         watching = true
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -134,8 +137,7 @@ class IpCameraActivity : Activity() {
         view(R.id.numbers).showIf(true)
         labels()
         if (surface != null) play()
-        findViewById<View>(android.R.id.content).requestFocus()
-        view(R.id.live_card).parent.requestChildFocus(view(R.id.live_card), view(R.id.live_card))
+        findViewById<View>(R.id.scroll).scrollTo(0, 0)
     }
 
     private fun play() {
@@ -146,7 +148,7 @@ class IpCameraActivity : Activity() {
             when (s) {
                 IpPlayer.State.PLAYING -> view(R.id.result).showIf(false)
                 IpPlayer.State.WAITING -> result("$why Mencoba lagi…", R.color.warn)
-                IpPlayer.State.FAILED -> result("$why Cek lagi, lalu tekan Tes koneksi.", R.color.warn)
+                IpPlayer.State.FAILED -> ui.post { if (player != null) { endWatch(); result("$why Cek lagi, lalu tekan Tes koneksi.", R.color.warn) } } // back to the form
                 IpPlayer.State.CONNECTING -> {}
             }
         }.also { it.start() }
@@ -180,7 +182,6 @@ class IpCameraActivity : Activity() {
         val fps = String.format(Locale.US, "%.0f FPS", x.fps(now))
         when (p.state) {
             IpPlayer.State.PLAYING -> status(R.id.live, "Langsung · $fps", R.color.accent)
-            IpPlayer.State.FAILED -> status(R.id.live, "Berhenti", R.color.danger)
             else -> status(R.id.live, "Menyambung…", R.color.warn)
         }
         if (x.frames == 0L) return
