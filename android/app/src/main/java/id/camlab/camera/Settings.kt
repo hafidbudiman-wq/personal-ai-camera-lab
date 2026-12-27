@@ -13,6 +13,10 @@ object Settings {
     fun front(c: Context) = prefs(c).getBoolean("front", false)
     fun setFront(c: Context, v: Boolean) = prefs(c).edit().putBoolean("front", v).apply()
 
+    /** Pictures come from the CCTV in [IpCam] instead of this phone's camera. */
+    fun cctv(c: Context) = prefs(c).getBoolean("cctv", false)
+    fun setCctv(c: Context, v: Boolean) = prefs(c).edit().putBoolean("cctv", v).apply()
+
     /** The app opens on the watch screen when that was used last. */
     fun watching(c: Context) = prefs(c).getBoolean("watching", false)
     fun setWatching(c: Context, v: Boolean) = prefs(c).edit().putBoolean("watching", v).apply()

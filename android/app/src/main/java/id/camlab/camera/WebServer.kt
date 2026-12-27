@@ -262,7 +262,7 @@ class WebServer(
     }
 
     companion object {
-        const val COOKIE = "camlab_app"
+        val COOKIE = if (BuildConfig.PORT == 8090) "camlab_app" else "camlab_app_${BuildConfig.PORT}" // browsers share cookies between ports
         const val MAX_TALK = 32 * 1024 // one second of speech
         fun parseRange(header: String, size: Long): LongRange? {
             val m = Regex("bytes=(\\d*)-(\\d*)").matchEntire(header.trim()) ?: return null

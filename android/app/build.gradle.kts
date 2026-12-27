@@ -32,13 +32,15 @@ val signing = System.getenv("CAMLAB_SIGNING")?.let { path ->
 
 android {
     namespace = "id.camlab.camera"
-    compileSdk = 35
+    compileSdk = 36 // diminta Media3; targetSdk tetap 35
     defaultConfig {
         applicationId = "id.camlab.camera"
         minSdk = 28
         targetSdk = 35
-        versionCode = 5
-        versionName = "0.5.0"
+        versionCode = 6
+        versionName = "0.6.0"
+        buildConfigField("int", "PORT", "8090") // not 8080, so it can run next to the Termux version
+        manifestPlaceholders["appLabel"] = "CamLab"
     }
     signingConfigs {
         if (signing != null) create("camlab") {
@@ -50,6 +52,14 @@ android {
     }
     buildTypes {
         release { signingConfig = signingConfigs.findByName("camlab") }
+        // Dipasang berdampingan dengan CamLab biasa: nama paket, port, dan datanya terpisah, dan tidak punya tombol Update.
+        create("preview") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".preview"
+            versionNameSuffix = "-preview1"
+            buildConfigField("int", "PORT", "8091")
+            manifestPlaceholders["appLabel"] = "CamLab Preview"
+        }
     }
     buildFeatures { buildConfig = true }
     compileOptions {
@@ -64,6 +74,8 @@ dependencies {
     implementation("androidx.camera:camera-camera2:1.4.2")
     implementation("androidx.camera:camera-lifecycle:1.4.2")
     implementation("androidx.lifecycle:lifecycle-service:2.8.7")
+    implementation("androidx.media3:media3-exoplayer:1.11.2")
+    implementation("androidx.media3:media3-exoplayer-rtsp:1.11.2")
     implementation("com.google.zxing:core:3.5.3")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
